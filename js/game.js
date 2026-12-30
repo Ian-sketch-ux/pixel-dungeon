@@ -1,7 +1,7 @@
 
 /* =========================================
-   PIXEL DUNGEON - FIXED SCREEN ENGINE V5
-   Slower movement / stationary camera
+   PIXEL DUNGEON - FIXED SCREEN ENGINE V6
+   Slightly slower movement / stationary camera
    Mobile joystick + desktop keyboard
    ========================================= */
 
@@ -349,8 +349,8 @@ export const Game = {
       dy /= length;
     }
 
-    // Slower movement: half of the base player speed.
-    const movementSpeed = this.player.speed * 0.5;
+    // Slightly slower movement.
+    const movementSpeed = this.player.speed * 0.4;
 
     this.player.x += dx * movementSpeed * delta;
     this.player.y += dy * movementSpeed * delta;
