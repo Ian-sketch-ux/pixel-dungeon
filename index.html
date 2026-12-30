@@ -2,415 +2,48 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#11151b">
-<title>Pixel Dungeon</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#11151b;color:#eee;font-family:Arial,sans-serif;overflow:hidden;touch-action:none}
-button{font:inherit;color:#f1eee4;background:#292d35;border:1px solid #535763;border-radius:9px;padding:11px 15px;font-weight:bold}
-button:active{background:#536b50}
-.hidden{display:none!important}
-.screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(ellipse,#28362e,#10151b)}
-.panel{width:min(430px,95vw);max-height:92vh;overflow:auto;padding:23px;background:#20242b;border:2px solid #626b62;border-radius:15px;text-align:center;box-shadow:0 15px 60px #0009}
-h1{font-family:Georgia,serif;font-size:42px;letter-spacing:2px;color:#d9c28b;text-shadow:3px 3px #443725;margin:12px 0}
-h2{font-family:Georgia,serif;color:#dfc994}
-.sub{color:#9ba69b;font-size:13px}
-.menuBtns{display:grid;gap:11px;margin-top:25px}
-.menuBtns button{padding:15px;background:#344638;border-color:#74876b}
-label{display:block;text-align:left;color:#bdc7b9;margin:12px 0 5px}
-input,select{width:100%;padding:11px;border-radius:7px;background:#14191c;color:white;border:1px solid #59655c}
-#game{position:absolute;inset:0;background:#202b25}
-canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
-#topbar{position:absolute;top:9px;left:9px;right:9px;display:flex;justify-content:space-between;align-items:start;pointer-events:none}
-#health{background:#171b20eF;border:1px solid #66665d;border-radius:10px;padding:9px 12px;min-width:145px;font-size:13px;box-shadow:0 4px 15px #0005}
-#health b{color:#e9d69d}
-.hpbg{height:6px;background:#443638;border-radius:6px;margin-top:6px;overflow:hidden}
-#hpfill{height:100%;width:100%;background:#b84e4b}
-.topbuttons{display:flex;gap:5px;pointer-events:auto}
-.topbuttons button{background:#20252beF;padding:10px 13px}
-#hotbar{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);display:flex;gap:3px;max-width:98vw}
-.slot{width:42px;height:47px;flex-shrink:0;background:#171d20ed;border:2px solid #59615a;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:19px;position:relative}
-.slot.selected{border:2px solid #e8ca75;background:#35372c}
-.slot small{font-size:9px;color:#ccc}
-#controls{position:absolute;bottom:76px;left:15px;right:15px;display:none;justify-content:space-between;align-items:end;pointer-events:none}
-#stick{width:105px;height:105px;background:#17221b99;border:2px solid #b4bba477;border-radius:50%;position:relative;pointer-events:auto;touch-action:none}
-#nub{position:absolute;left:31px;top:31px;width:40px;height:40px;border-radius:50%;background:#c5cbb5aa}
-.actions{display:flex;gap:10px;pointer-events:auto}
-.actions button{width:59px;height:59px;border-radius:50%;background:#202b25ed;border:2px solid #7c8979;font-size:21px;padding:0}
-#notice{position:absolute;top:80px;left:50%;transform:translateX(-50%);background:#171b20eF;border:1px solid #77715d;padding:9px 14px;border-radius:8px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none;font-size:13px}
-#inventory{position:absolute;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:15px}
-#inventory .panel{background:#22272e}
-.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:15px 0}
-.item{height:52px;background:#303a35;border:1px solid #667367;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:12px}
-.item span{font-size:19px}
-.item small{font-size:10px;color:#ddd}
-@media(pointer:coarse){#controls{display:flex}}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#090b10">
+  <meta name="description" content="Explore, build, and survive beneath the surface.">
+  <title>Pixel Dungeon</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: #090b10;
+    }
+    body {
+      overflow-x: hidden;
+    }
+  </style>
 </head>
 <body>
-
-<div id="menu" class="screen">
- <div class="panel">
-  <div style="font-size:55px">🏰</div>
-  <h1>PIXEL DUNGEON</h1>
-  <p class="sub">A world beneath the surface awaits.</p>
-  <div class="menuBtns">
-   <button onclick="startGame()">ENTER WORLD</button>
-   <button onclick="showCreator()">CHARACTER</button>
-   <button onclick="showInventory()">INVENTORY</button>
+  <div id="game-loading" style="
+    position:fixed;
+    inset:0;
+    display:grid;
+    place-items:center;
+    background:#090b10;
+    color:#d6b77b;
+    font-family:Georgia,serif;
+    letter-spacing:4px;
+  ">
+    ENTERING PIXEL DUNGEON...
   </div>
-  <p class="sub" style="margin-top:22px">EARLY ACCESS • DEVELOPMENT BUILD</p>
- </div>
-</div>
 
-<div id="creator" class="screen hidden">
- <div class="panel">
-  <h2>Character Creation</h2>
-  <label>Name</label><input id="name" maxlength="16" placeholder="Adventurer">
-  <label>Race</label>
-  <select id="race">
-   <option>Human</option><option>Orc</option><option>Elf</option><option>Wizard</option>
-  </select>
-  <label>Gender presentation</label>
-  <select id="gender"><option>Male</option><option>Female</option><option>Neutral</option></select>
-  <label>Hair color</label><input id="hair" type="color" value="#70452d">
-  <label>Eye color</label><input id="eyes" type="color" value="#6b9bba">
-  <label>Clothing color</label><input id="clothes" type="color" value="#477b50">
-  <div id="raceInfo" class="sub" style="padding:13px;background:#303a35;margin:15px 0;border-radius:8px"></div>
-  <button onclick="saveCharacter()">SAVE CHARACTER</button>
-  <button onclick="showMenu()">BACK</button>
- </div>
-</div>
-
-<div id="game" class="hidden">
- <canvas id="world"></canvas>
- <div id="topbar">
-  <div id="health">
-   <b id="playerName">Adventurer</b>
-   <div style="margin-top:5px">❤️ <span id="hptext">100 / 100</span></div>
-   <div class="hpbg"><div id="hpfill"></div></div>
-   <div style="margin-top:7px;font-size:12px">🪵 <span id="wood">0</span> &nbsp; 🪨 <span id="stone">0</span> &nbsp; 💎 <span id="crystal">0</span></div>
-  </div>
-  <div class="topbuttons">
-   <button onclick="showInventory()">BAG</button>
-   <button onclick="showMenu()">MENU</button>
-  </div>
- </div>
- <div id="notice"></div>
- <div id="controls">
-  <div id="stick"><div id="nub"></div></div>
-  <div class="actions">
-   <button onclick="attack()">⚔</button>
-   <button onclick="interact()">E</button>
-  </div>
- </div>
- <div id="hotbar"></div>
-</div>
-
-<div id="inventory" class="hidden">
- <div class="panel">
-  <h2>Inventory</h2>
-  <p class="sub">Your collected materials and equipment</p>
-  <div id="inventoryGrid" class="grid"></div>
-  <button onclick="closeInventory()">CLOSE</button>
- </div>
-</div>
-
-<script>
-const canvas=document.getElementById("world");
-const ctx=canvas.getContext("2d");
-const TILE=40;
-let running=false,last=0,keys={},camera={x:0,y:0};
-let player={x:0,y:0,hp:100};
-let inventory={Wood:0,Stone:0,Crystal:0,Coins:0,Sword:1,Shield:1};
-let character={name:"Adventurer",race:"Human",hair:"#70452d",eyes:"#6b9bba",clothes:"#477b50",gender:"Neutral"};
-let enemies=[],chest={x:180,y:40,opened:false};
-let selected=0,worldSeed=12345;
-let touch={x:0,y:0},lastSave=0,walk=0;
-const hotItems=["🗡️","🛡️","🪵","🪨","💎","🧪","🏹","🪓","🧱"];
-const icons={Wood:"🪵",Stone:"🪨",Crystal:"💎",Coins:"🪙",Sword:"🗡️",Shield:"🛡️"};
-
-function resize(){
- canvas.width=window.innerWidth;
- canvas.height=window.innerHeight;
-}
-window.addEventListener("resize",resize);
-resize();
-
-function hideAll(){
- ["menu","creator","game","inventory"].forEach(x=>document.getElementById(x).classList.add("hidden"));
-}
-function showMenu(){
- running=false;hideAll();
- document.getElementById("menu").classList.remove("hidden");
- save();
-}
-function showCreator(){
- hideAll();document.getElementById("creator").classList.remove("hidden");
- name.value=character.name;race.value=character.race;
- gender.value=character.gender;hair.value=character.hair;
- eyes.value=character.eyes;clothes.value=character.clothes;
- updateRace();
-}
-function updateRace(){
- let descriptions={
- Human:"HUMAN • Resourceful. Gains a small crafting bonus.",
- Orc:"ORC • Strong. Gains a small melee damage bonus.",
- Elf:"ELF • Agile. Gains a small ranged damage bonus.",
- Wizard:"WIZARD • Mystical. Gains a small magic damage bonus."
- };
- document.getElementById("raceInfo").textContent=descriptions[race.value];
-}
-race.addEventListener("change",updateRace);
-function saveCharacter(){
- character={name:name.value||"Adventurer",race:race.value,gender:gender.value,hair:hair.value,eyes:eyes.value,clothes:clothes.value};
- save();showMenu();message("Character saved!");
-}
-function hash(x,y){
- let n=Math.sin(x*127.1+y*311.7+worldSeed)*43758.5453;
- return n-Math.floor(n);
-}
-function terrain(x,y){
- let r=hash(x,y);
- let cave=Math.sin(x*.19)+Math.cos(y*.16)+Math.sin((x+y)*.12);
- if(cave<-.9 && r<.35)return "wall";
- if(r<.035)return "crystal";
- if(r<.08)return "rubble";
- if(r<.13)return "moss";
- if(r<.17)return "torch";
- return "floor";
-}
-function startGame(){
- hideAll();document.getElementById("game").classList.remove("hidden");
- running=true;
- enemies=[
- {x:310,y:170,hp:30,alive:true},
- {x:-240,y:270,hp:30,alive:true},
- {x:360,y:-240,hp:30,alive:true}
- ];
- if(window.savedEnemies)enemies=window.savedEnemies;
- updateHotbar();updateStats();last=performance.now();
- requestAnimationFrame(loop);
- message("Explore the forgotten ruins...");
-}
-function drawTile(tx,ty,type){
- let x=tx*TILE-camera.x,y=ty*TILE-camera.y;
- if(type==="wall"){
-  ctx.fillStyle="#292c30";ctx.fillRect(x,y,TILE,TILE);
-  ctx.fillStyle="#42474a";ctx.fillRect(x+2,y+2,36,29);
-  ctx.fillStyle="#34393b";ctx.fillRect(x+5,y+7,30,20);
-  ctx.fillStyle="#565b5b";ctx.fillRect(x+5,y+2,25,3);
-  ctx.fillStyle="#202528";ctx.fillRect(x+2,y+32,36,7);
-  return;
- }
- ctx.fillStyle="#454b47";ctx.fillRect(x,y,TILE,TILE);
- ctx.fillStyle="#3b413e";ctx.fillRect(x+1,y+1,38,38);
- ctx.strokeStyle="#535954";ctx.lineWidth=1;
- ctx.strokeRect(x+1,y+1,38,38);
- let r=hash(tx*3,ty*5);
- ctx.fillStyle="#5c625b";
- if(r<.5)ctx.fillRect(x+7,y+11,3,3);
- if(r<.7)ctx.fillRect(x+27,y+27,4,2);
- if(r<.3)ctx.fillRect(x+21,y+8,2,2);
- if(type==="moss"){
-  ctx.fillStyle="#52654a";ctx.fillRect(x+5,y+22,28,13);
-  ctx.fillStyle="#687d53";ctx.fillRect(x+9,y+22,12,5);
- }
- if(type==="rubble"){
-  ctx.fillStyle="#777970";ctx.fillRect(x+7,y+19,12,9);
-  ctx.fillStyle="#96968a";ctx.fillRect(x+10,y+17,7,5);
-  ctx.fillStyle="#666b66";ctx.fillRect(x+21,y+24,9,7);
- }
- if(type==="crystal"){
-  ctx.fillStyle="#338e9c";ctx.beginPath();
-  ctx.moveTo(x+19,y+5);ctx.lineTo(x+31,y+23);ctx.lineTo(x+18,y+34);ctx.lineTo(x+9,y+23);ctx.fill();
-  ctx.fillStyle="#85e2dc";ctx.fillRect(x+16,y+11,5,13);
-  ctx.fillStyle="#d0fff0";ctx.fillRect(x+17,y+11,2,6);
- }
- if(type==="torch"){
-  ctx.fillStyle="#684b32";ctx.fillRect(x+18,y+17,5,16);
-  ctx.fillStyle="#d77a35";ctx.fillRect(x+15,y+9,11,10);
-  ctx.fillStyle="#ffe69a";ctx.fillRect(x+18,y+7,5,7);
-  ctx.fillStyle="#d89c4b22";
-  ctx.beginPath();ctx.arc(x+20,y+17,23,0,Math.PI*2);ctx.fill();
- }
-}
-function drawPlayer(t){
- let x=player.x-camera.x,y=player.y-camera.y;
- let bob=Math.sin(t*.012)*1.5;
- ctx.fillStyle="#0008";ctx.beginPath();ctx.ellipse(x,y+15,13,6,0,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="#242b2b";ctx.fillRect(x-9,y+8+bob,8,11);
- ctx.fillRect(x+2,y+8-bob,8,11);
- ctx.fillStyle=character.clothes;ctx.fillRect(x-11,y-9+bob,22,20);
- ctx.fillStyle="#b99577";ctx.fillRect(x-9,y-24,18,17);
- ctx.fillStyle=character.hair;ctx.fillRect(x-10,y-27,20,7);
- ctx.fillRect(x-10,y-22,4,8);
- ctx.fillStyle=character.eyes;ctx.fillRect(x-6,y-18,3,3);ctx.fillRect(x+3,y-18,3,3);
- ctx.fillStyle="#c5a084";ctx.fillRect(x-12,y-6,4,9);ctx.fillRect(x+8,y-6,4,9);
- if(character.race==="Orc"){
-  ctx.fillStyle="#a7b78a";ctx.fillRect(x-14,y-20,5,7);ctx.fillRect(x+9,y-20,5,7);
- }
- if(character.race==="Elf"){
-  ctx.fillStyle="#d0b08a";
-  ctx.beginPath();ctx.moveTo(x-9,y-20);ctx.lineTo(x-18,y-27);ctx.lineTo(x-12,y-12);ctx.fill();
-  ctx.beginPath();ctx.moveTo(x+9,y-20);ctx.lineTo(x+18,y-27);ctx.lineTo(x+12,y-12);ctx.fill();
- }
-}
-function drawEnemy(e,t){
- if(!e.alive)return;
- let x=e.x-camera.x,y=e.y-camera.y;
- ctx.fillStyle="#0008";ctx.beginPath();ctx.ellipse(x,y+12,14,5,0,0,7);ctx.fill();
- ctx.fillStyle="#453139";ctx.fillRect(x-11,y-10,22,23);
- ctx.fillStyle="#82454e";ctx.fillRect(x-10,y-18,20,14);
- ctx.fillStyle="#c06a61";ctx.fillRect(x-7,y-20,14,7);
- ctx.fillStyle="#f4d18a";ctx.fillRect(x-7,y-14,4,4);ctx.fillRect(x+3,y-14,4,4);
- ctx.fillStyle="#303034";ctx.fillRect(x-9,y+11,7,7);ctx.fillRect(x+3,y+11,7,7);
- ctx.fillStyle="#a74445";ctx.fillRect(x-13,y-27,26,3);
- ctx.fillStyle="#6cbd65";ctx.fillRect(x-13,y-27,26*Math.max(0,e.hp/30),3);
-}
-function drawChest(){
- let x=chest.x-camera.x,y=chest.y-camera.y;
- ctx.fillStyle="#0007";ctx.fillRect(x-17,y+9,35,7);
- ctx.fillStyle="#61402b";ctx.fillRect(x-16,y-10,32,21);
- ctx.fillStyle="#98633b";ctx.fillRect(x-16,y-12,32,10);
- ctx.fillStyle="#c29a54";ctx.fillRect(x-16,y-12,32,3);
- ctx.fillStyle="#e0bd70";ctx.fillRect(x-3,y-5,6,10);
- ctx.fillStyle="#513822";ctx.fillRect(x-15,y+1,30,3);
-}
-function render(t){
- ctx.fillStyle="#202925";ctx.fillRect(0,0,canvas.width,canvas.height);
- let sx=Math.floor(camera.x/TILE)-1,sy=Math.floor(camera.y/TILE)-1;
- let ex=sx+Math.ceil(canvas.width/TILE)+3,ey=sy+Math.ceil(canvas.height/TILE)+3;
- for(let y=sy;y<ey;y++)for(let x=sx;x<ex;x++)drawTile(x,y,terrain(x,y));
- drawChest();
- enemies.forEach(e=>drawEnemy(e,t));
- drawPlayer(t);
- let g=ctx.createRadialGradient(canvas.width/2,canvas.height/2,70,canvas.width/2,canvas.height/2,canvas.width*.75);
- g.addColorStop(0,"#00000000");g.addColorStop(1,"#05080b99");
- ctx.fillStyle=g;ctx.fillRect(0,0,canvas.width,canvas.height);
-}
-function loop(t){
- if(!running)return;
- let dt=Math.min((t-last)/16.67,2);last=t;
- let dx=0,dy=0;
- if(keys.w||keys.arrowup)dy--;
- if(keys.s||keys.arrowdown)dy++;
- if(keys.a||keys.arrowleft)dx--;
- if(keys.d||keys.arrowright)dx++;
- dx+=touch.x;dy+=touch.y;
- let len=Math.hypot(dx,dy);
- if(len>1){dx/=len;dy/=len;}
- if(len>0){player.x+=dx*2.7*dt;player.y+=dy*2.7*dt;walk+=dt;}
- camera.x=player.x-canvas.width/2;
- camera.y=player.y-canvas.height/2;
- render(t);
- if(t-lastSave>10000){save();lastSave=t;}
- requestAnimationFrame(loop);
-}
-function attack(){
- let target=enemies.find(e=>e.alive&&Math.hypot(e.x-player.x,e.y-player.y)<70);
- if(!target){message("No enemy in range.");return;}
- let damage=15;
- if(character.race==="Orc")damage*=1.1;
- target.hp-=damage;
- if(target.hp<=0){
-  target.alive=false;inventory.Coins+=5;
-  message("Enemy defeated! +5 coins");
- }else message("You hit the enemy!");
- updateStats();save();
-}
-function interact(){
- if(Math.hypot(chest.x-player.x,chest.y-player.y)<75){
-  if(!chest.opened){
-   chest.opened=true;inventory.Wood+=5;inventory.Stone+=3;inventory.Crystal+=1;
-   message("Chest opened! Materials found.");
-  }else message("This chest is empty.");
-  updateStats();save();return;
- }
- let tx=Math.floor(player.x/TILE),ty=Math.floor(player.y/TILE);
- let type=terrain(tx+1,ty);
- if(type==="crystal"){inventory.Crystal++;message("+1 Crystal");}
- else if(type==="rubble"){inventory.Stone++;message("+1 Stone");}
- else{message("Nothing to collect here.");}
- updateStats();save();
-}
-function updateStats(){
- document.getElementById("playerName").textContent=character.name;
- document.getElementById("hptext").textContent=player.hp+" / 100";
- document.getElementById("hpfill").style.width=player.hp+"%";
- document.getElementById("wood").textContent=inventory.Wood;
- document.getElementById("stone").textContent=inventory.Stone;
- document.getElementById("crystal").textContent=inventory.Crystal;
-}
-function updateHotbar(){
- let bar=document.getElementById("hotbar");bar.innerHTML="";
- hotItems.forEach((v,i)=>{
-  let d=document.createElement("div");d.className="slot"+(i===selected?" selected":"");
-  d.innerHTML=v+"<small>"+(i+1)+"</small>";
-  d.onclick=()=>{selected=i;updateHotbar();};
-  bar.appendChild(d);
- });
-}
-function showInventory(){
- let grid=document.getElementById("inventoryGrid");grid.innerHTML="";
- Object.entries(inventory).forEach(([k,v])=>{
-  let d=document.createElement("div");d.className="item";
-  d.innerHTML="<span>"+(icons[k]||"📦")+"</span>"+k+"<small>"+v+"</small>";
-  grid.appendChild(d);
- });
- document.getElementById("inventory").classList.remove("hidden");
-}
-function closeInventory(){document.getElementById("inventory").classList.add("hidden");}
-function message(s){
- let n=document.getElementById("notice");n.textContent=s;n.style.opacity=1;
- clearTimeout(window.msgTimer);window.msgTimer=setTimeout(()=>n.style.opacity=0,2100);
-}
-window.addEventListener("keydown",e=>{
- let k=e.key.toLowerCase();keys[k]=true;
- if(k==="e")interact();
- if(k===" "){e.preventDefault();attack();}
- if(k==="escape")closeInventory();
- if(k>="1"&&k<="9"){selected=Number(k)-1;updateHotbar();}
-});
-window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
-const stick=document.getElementById("stick"),nub=document.getElementById("nub");
-let pointer=null;
-stick.addEventListener("pointerdown",e=>{
- pointer=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e);
-});
-stick.addEventListener("pointermove",e=>{if(e.pointerId===pointer)moveStick(e);});
-function moveStick(e){
- let r=stick.getBoundingClientRect();
- let x=e.clientX-r.left-52.5,y=e.clientY-r.top-52.5;
- let l=Math.hypot(x,y);if(l>34){x=x/l*34;y=y/l*34;}
- nub.style.transform=`translate(${x}px,${y}px)`;
- touch.x=x/34;touch.y=y/34;
-}
-function resetStick(){pointer=null;touch.x=0;touch.y=0;nub.style.transform="";}
-stick.addEventListener("pointerup",resetStick);
-stick.addEventListener("pointercancel",resetStick);
-function save(){
- try{
-  localStorage.setItem("pixelDungeonSave",JSON.stringify({
-   player,inventory,character,chest,enemies,worldSeed
-  }));
- }catch(e){}
-}
-function load(){
- try{
-  let d=JSON.parse(localStorage.getItem("pixelDungeonSave"));
-  if(!d)return;
-  player=d.player||player;inventory=d.inventory||inventory;
-  character=d.character||character;chest=d.chest||chest;
-  worldSeed=d.worldSeed||worldSeed;
-  window.savedEnemies=d.enemies;
- }catch(e){}
-}
-load();updateStats();updateHotbar();
-setInterval(()=>{if(running)save();},10000);
-window.addEventListener("beforeunload",save);
-</script>
+  <script type="module">
+    try {
+      await import("./js/main.js");
+      document.getElementById("game-loading")?.remove();
+    } catch (error) {
+      console.error(error);
+      document.getElementById("game-loading").innerHTML =
+        "GAME LOADING ERROR<br><br>" +
+        "<span style='font-size:13px;letter-spacing:0;color:#aaa'>" +
+        "Check the browser console for details.</span>";
+    }
+  </script>
 </body>
 </html>
