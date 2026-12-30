@@ -1,3 +1,4 @@
+
 import { Game } from "./game.js";
 import { CharacterSystem } from "./character.js";
 
@@ -56,6 +57,7 @@ document.body.innerHTML = "";
 
 function showMenu() {
   Game.stop();
+  CharacterSystem.load();
 
   document.body.innerHTML = `
   <main class="pd-screen">
@@ -92,7 +94,6 @@ function showCharacterCreator() {
         </div>
 
         <div class="pd-character-controls">
-
           <section class="pd-customization-section">
             <h3>Character name</h3>
             <input class="pd-input" id="characterName" maxlength="18">
@@ -204,25 +205,18 @@ function showCharacterCreator() {
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Shadow
     ctx.fillStyle = "#0008";
     ctx.fillRect(43, 184, 94, 12);
 
-    // Body
     ctx.fillStyle = clothes;
     ctx.fillRect(49, 100, 82, 75);
     ctx.fillRect(34, 108, 18, 54);
     ctx.fillRect(128, 108, 18, 54);
 
-    // Neck
     ctx.fillStyle = skin;
     ctx.fillRect(75, 86, 30, 23);
-
-    // Face
-    ctx.fillStyle = skin;
     ctx.fillRect(53, 35, 74, 62);
 
-    // Hair
     ctx.fillStyle = hair;
 
     if (style !== "Bald") {
@@ -242,16 +236,13 @@ function showCharacterCreator() {
       }
     }
 
-    // Eyes
     ctx.fillStyle = eyes;
     ctx.fillRect(67, 60, 12, 9);
     ctx.fillRect(101, 60, 12, 9);
 
-    // Mouth
     ctx.fillStyle = "#542f2a";
     ctx.fillRect(82, 82, 16, 4);
 
-    // Accessories
     if (accessory === "Hood") {
       ctx.strokeStyle = "#777";
       ctx.lineWidth = 8;
@@ -282,7 +273,6 @@ function showCharacterCreator() {
       ctx.stroke();
     }
 
-    // Legs
     ctx.fillStyle = "#292b31";
     ctx.fillRect(58, 174, 25, 24);
     ctx.fillRect(98, 174, 25, 24);
@@ -330,6 +320,7 @@ function showCharacterCreator() {
 
 function startGame() {
   Game.stop();
+  CharacterSystem.load();
 
   document.body.innerHTML = `
     <main class="pd-game">
@@ -355,11 +346,16 @@ function startGame() {
   const canvas = document.getElementById("dungeonCanvas");
 
   Game.initialize(canvas);
+
+  Game.player.appearance = {
+    ...CharacterSystem.appearance
+  };
+
   Game.player.health = CharacterSystem.getRace().stats.health;
   Game.player.maxHealth = Game.player.health;
   Game.player.speed = CharacterSystem.getRace().stats.speed;
 
-  document.querySelectorAll("[data-direction]").forEach(button => {
+  document.querySelectorAll(".pd-touch-controls [data-direction]").forEach(button => {
     const direction = button.dataset.direction;
 
     button.addEventListener("pointerdown", event => {
