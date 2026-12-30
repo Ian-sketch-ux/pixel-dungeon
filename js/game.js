@@ -1,8 +1,9 @@
 
-/* ==========================================
-   PIXEL DUNGEON - GAME ENGINE V5
-   Crystal Cavern - Enhanced Environment
-   ========================================== */
+/* =========================================
+   PIXEL DUNGEON - FIXED SCREEN GAME ENGINE
+   Screen-sized dungeon / stationary camera
+   Mobile joystick + desktop keyboard
+   ========================================= */
 
 export const Game = {
   canvas: null,
@@ -10,41 +11,33 @@ export const Game = {
   running: false,
   lastFrame: 0,
   animation: 0,
-
-  joystick: { x: 0, y: 0, active: false },
-  joystickElement: null,
+  frameId: null,
+  keys: {},
+  joystick: { x: 0, y: 0 },
+  map: [],
+  props: [],
+  resizeHandler: null,
+  keyDownHandler: null,
+  keyUpHandler: null,
 
   settings: {
     tileSize: 48,
-    worldWidth: 180,
-    worldHeight: 180
+    cols: 0,
+    rows: 0,
+    width: 0,
+    height: 0
   },
 
   player: {
-    x: 4320,
-    y: 4320,
-    speed: 3,
+    x: 0,
+    y: 0,
+    radius: 13,
+    speed: 190,
     health: 100,
     maxHealth: 100,
     direction: "down",
-    moving: false,
     appearance: null
   },
-
-  world: {
-    seed: Math.floor(Math.random() * 999999),
-    tiles: [],
-    decorations: []
-  },
-
-  input: {
-    up: false,
-    down: false,
-    left: false,
-    right: false
-  },
-
-  keys: {},
 
   initialize(canvas) {
     this.canvas = canvas;
@@ -55,1107 +48,688 @@ export const Game = {
     this.setupControls();
     this.createJoystick();
 
-    if (this.resizeHandler) {
-      window.removeEventListener("resize", this.resizeHandler);
+    if (!this.resizeHandler) {
+      this.resizeHandler = () => {
+        this.resize();
+        this.generateWorld();
+      };
+      window.addEventListener("resize", this.resizeHandler);
     }
-
-    this.resizeHandler = () => this.resize();
-    window.addEventListener("resize", this.resizeHandler);
-
-    console.log("Pixel Dungeon V5 initialized.");
   },
 
   resize() {
     if (!this.canvas || !this.ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.max(320, window.innerWidth);
+    const height = Math.max(320, window.innerHeight);
 
-    this.canvas.width = window.innerWidth * dpr;
-    this.canvas.height = window.innerHeight * dpr;
+    this.canvas.width = Math.floor(width * dpr);
+    this.canvas.height = Math.floor(height * dpr);
+    this.canvas.style.width = width + "px";
+    this.canvas.style.height = height + "px";
 
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    this.settings.width = width;
+    this.settings.height = height;
+
+    // Fit a complete grid to the screen.
+    const target = 48;
+    this.settings.cols = Math.max(6, Math.ceil(width / target));
+    this.settings.rows = Math.max(7, Math.ceil(height / target));
+    this.settings.tileSize = Math.min(
+      width / this.settings.cols,
+      height / this.settings.rows
+    );
+
+    this.settings.tileW = width / this.settings.cols;
+    this.settings.tileH = height / this.settings.rows;
+
+    // Keep the player in the center after a resize.
+    this.player.x = width / 2;
+    this.player.y = height / 2;
   },
 
   random(x, y, salt = 0) {
-    const n = Math.sin(
-      x * 127.1 +
-      y * 311.7 +
-      this.world.seed +
-      salt * 74.7
+    const value = Math.sin(
+      x * 127.1 + y * 311.7 + salt * 74.7
     ) * 43758.5453;
 
-    return n - Math.floor(n);
+    return value - Math.floor(value);
   },
 
   generateWorld() {
-    const w = this.settings.worldWidth;
-    const h = this.settings.worldHeight;
+    const { cols, rows } = this.settings;
+    if (!cols || !rows) return;
 
-    this.world.tiles = [];
-    this.world.decorations = [];
+    this.map = [];
+    this.props = [];
 
-    for (let y = 0; y < h; y++) {
-      const row = [];
+    for (let y = 0; y < rows; y++) {
+      const line = [];
 
-      for (let x = 0; x < w; x++) {
-        const n = this.random(x, y, 1);
-        const broad = this.random(
-          Math.floor(x / 5),
-          Math.floor(y / 5),
-          2
-        );
+      for (let x = 0; x < cols; x++) {
+        const edge =
+          x === 0 || y === 0 ||
+          x === cols - 1 || y === rows - 1;
 
-        const edge = Math.min(
-          x, y, w - 1 - x, h - 1 - y
-        );
+        let type = "floor";
+        const r = this.random(x, y, 1);
 
-        let tile = "floor";
-
-        if (edge < 3) {
-          tile = "wall";
-        } else if (broad > 0.88 && n > 0.35) {
-          tile = "wall";
-        } else if (broad < 0.08 && n > 0.3) {
-          tile = "water";
-        } else if (n < 0.055) {
-          tile = "crystal";
-        } else if (n < 0.13) {
-          tile = "rock";
-        } else if (n < 0.21) {
-          tile = "moss";
-        } else if (n < 0.26) {
-          tile = "rubble";
-        } else if (n < 0.29) {
-          tile = "dark";
+        if (edge) {
+          type = "wall";
+        } else if (r > 0.94) {
+          type = "moss";
+        } else if (r > 0.87) {
+          type = "rubble";
+        } else if (r > 0.82) {
+          type = "dark";
+        } else if (r > 0.79) {
+          type = "crystal";
         }
 
-        // Keep the starting area open.
-        const distance = Math.hypot(x - 90, y - 90);
-
-        if (distance < 7) {
-          tile = "floor";
-        }
-
-        // A winding stone path leading away from spawn.
-        const pathY = 90 + Math.sin(x * 0.075) * 5;
+        // Keep a clear starting area around the player.
+        const centerX = Math.floor(cols / 2);
+        const centerY = Math.floor(rows / 2);
 
         if (
-          x > 88 &&
-          x < 116 &&
-          Math.abs(y - pathY) < 2.2
+          Math.abs(x - centerX) < 2 &&
+          Math.abs(y - centerY) < 2
         ) {
-          tile = "floor";
+          type = "floor";
         }
 
-        row.push(tile);
-      }
+        line.push(type);
 
-      this.world.tiles.push(row);
-    }
+        if (!edge && type !== "floor") continue;
 
-    this.generateDecorations();
-  },
+        if (edge) continue;
 
-  generateDecorations() {
-    const w = this.settings.worldWidth;
-    const h = this.settings.worldHeight;
+        const chance = this.random(x, y, 8);
 
-    for (let y = 4; y < h - 4; y++) {
-      for (let x = 4; x < w - 4; x++) {
-        const n = this.random(x, y, 5);
-        const tile = this.world.tiles[y][x];
-
-        if (tile === "wall") {
-          if (n > 0.965) {
-            this.world.decorations.push({
-              x, y, type: "wallCrystal",
-              scale: 0.7 + n * 0.6
-            });
-          }
-          continue;
-        }
-
-        if (tile === "water") {
-          if (n > 0.93) {
-            this.world.decorations.push({
-              x, y, type: "waterfall"
-            });
-          }
-          continue;
-        }
-
-        if (tile === "crystal") {
-          this.world.decorations.push({
-            x, y, type: "crystal",
-            scale: 0.8 + n * 0.8,
-            color: n > 0.5 ? "blue" : "purple"
+        if (chance > 0.965) {
+          this.props.push({
+            x, y,
+            type: "crystal",
+            size: 0.7 + this.random(x, y, 9) * 0.5
           });
-          continue;
-        }
-
-        if (n > 0.985) {
-          this.world.decorations.push({
-            x, y, type: "lantern"
+        } else if (chance > 0.94) {
+          this.props.push({
+            x, y,
+            type: "rock",
+            size: 0.7 + this.random(x, y, 10) * 0.5
           });
-        } else if (n > 0.96) {
-          this.world.decorations.push({
-            x, y, type: "rock"
+        } else if (chance > 0.925) {
+          this.props.push({
+            x, y,
+            type: "mushroom",
+            size: 0.7 + this.random(x, y, 11) * 0.4
           });
-        } else if (n > 0.94 && tile === "moss") {
-          this.world.decorations.push({
-            x, y, type: "mushroom"
-          });
-        } else if (n > 0.92 && tile === "rubble") {
-          this.world.decorations.push({
-            x, y, type: "ruin"
+        } else if (chance > 0.91) {
+          this.props.push({
+            x, y,
+            type: "lantern",
+            size: 1
           });
         }
       }
+
+      this.map.push(line);
     }
 
-    // Decorative starting camp.
-    this.world.decorations.push(
-      { x: 87, y: 87, type: "campfire" },
-      { x: 94, y: 86, type: "tent" },
-      { x: 85, y: 94, type: "crate" },
-      { x: 96, y: 94, type: "lantern" },
-      { x: 91, y: 83, type: "ruin" }
-    );
+    // Add a small decorated starting clearing.
+    const cx = Math.floor(cols / 2);
+    const cy = Math.floor(rows / 2);
 
-    // A wooden bridge across a nearby pool.
-    for (let i = 0; i < 6; i++) {
-      this.world.decorations.push({
-        x: 109 + i,
-        y: 104,
-        type: "bridge"
-      });
-    }
+    this.props.push({
+      x: cx + 2,
+      y: cy,
+      type: "lantern",
+      size: 1.1
+    });
 
-    // Large crystal clusters.
-    this.world.decorations.push(
-      { x: 76, y: 79, type: "largeCrystal", scale: 1.5 },
-      { x: 104, y: 76, type: "largeCrystal", scale: 1.8 },
-      { x: 118, y: 92, type: "largeCrystal", scale: 1.3 },
-      { x: 72, y: 106, type: "largeCrystal", scale: 1.7 }
-    );
+    this.props.push({
+      x: cx - 2,
+      y: cy,
+      type: "crystal",
+      size: 1.15
+    });
   },
 
   setupControls() {
     if (this.keyDownHandler) {
       window.removeEventListener("keydown", this.keyDownHandler);
       window.removeEventListener("keyup", this.keyUpHandler);
-      window.removeEventListener("blur", this.blurHandler);
     }
 
-    this.keyDownHandler = e => {
-      const k = e.key.toLowerCase();
+    this.keyDownHandler = (e) => {
+      const key = e.key.toLowerCase();
 
-      if ([
-        "w", "a", "s", "d",
-        "arrowup", "arrowdown",
-        "arrowleft", "arrowright"
-      ].includes(k)) {
-        e.preventDefault();
-        this.keys[k] = true;
-      }
+      if (
+        ["arrowup", "arrowdown", "arrowleft", "arrowright", " "]
+        .includes(key)
+      ) e.preventDefault();
+
+      this.keys[key] = true;
     };
 
-    this.keyUpHandler = e => {
+    this.keyUpHandler = (e) => {
       this.keys[e.key.toLowerCase()] = false;
-    };
-
-    this.blurHandler = () => {
-      this.keys = {};
-      this.joystick.x = 0;
-      this.joystick.y = 0;
-      this.joystick.active = false;
-
-      this.input = {
-        up: false,
-        down: false,
-        left: false,
-        right: false
-      };
     };
 
     window.addEventListener("keydown", this.keyDownHandler);
     window.addEventListener("keyup", this.keyUpHandler);
-    window.addEventListener("blur", this.blurHandler);
+
+    window.addEventListener("blur", () => {
+      this.keys = {};
+      this.joystick.x = 0;
+      this.joystick.y = 0;
+    });
   },
 
   createJoystick() {
-    document.querySelectorAll(".pd-touch-controls").forEach(
-      el => el.remove()
-    );
-
-    const old = document.getElementById("pd-touch-controls");
-    if (old) old.remove();
-
-    const oldStyle = document.getElementById("pd-joystick-style");
-    if (oldStyle) oldStyle.remove();
+    document.querySelectorAll(
+      ".pd-touch-controls, #pd-touch-controls"
+    ).forEach(el => el.remove());
 
     const style = document.createElement("style");
-    style.id = "pd-joystick-style";
+    style.id = "pd-fixed-controls-style";
+    document.getElementById(style.id)?.remove();
 
     style.textContent = `
-      * {
-        -webkit-user-select: none;
-        user-select: none;
-        -webkit-touch-callout: none;
-      }
-
-      .pd-joystick {
+      #pd-fixed-controls {
         position: fixed;
-        left: 25px;
-        bottom: 28px;
-        width: 142px;
-        height: 142px;
-        border-radius: 50%;
-        background: radial-gradient(circle, #303b4b, #101722);
-        border: 2px solid #b29a70;
-        box-shadow: 0 5px 22px #000b, inset 0 0 18px #000b;
+        left: 0;
+        bottom: max(22px, env(safe-area-inset-bottom));
+        width: 150px;
+        height: 150px;
+        z-index: 9999;
         touch-action: none;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 20;
+        user-select: none;
       }
 
-      .pd-joystick-knob {
+      #pd-fixed-controls .outer {
+        position: absolute;
+        inset: 8px;
+        border-radius: 50%;
+        background: rgba(12, 18, 20, .72);
+        border: 2px solid rgba(160, 190, 170, .35);
+        box-shadow: 0 5px 22px #0009, inset 0 0 20px #0008;
+      }
+
+      #pd-fixed-controls .stick {
+        position: absolute;
         width: 58px;
         height: 58px;
+        left: 46px;
+        top: 46px;
         border-radius: 50%;
-        position: absolute;
-        left: 40px;
-        top: 40px;
-        background: linear-gradient(145deg, #d2c7b1, #555d6a);
-        border: 2px solid #e7d5ae;
-        box-shadow: 0 4px 12px #000b;
+        background: linear-gradient(145deg, #718779, #354b40);
+        border: 2px solid #a0b7a5;
+        box-shadow: 0 4px 12px #0009;
         pointer-events: none;
       }
 
-      @media(max-width:600px) {
-        .pd-joystick {
-          width: 132px;
-          height: 132px;
-          left: 18px;
-          bottom: 22px;
-        }
-
-        .pd-joystick-knob {
-          left: 36px;
-          top: 36px;
-        }
+      @media (min-width: 850px) {
+        #pd-fixed-controls { opacity: .65; }
       }
     `;
 
     document.head.appendChild(style);
 
-    const joystick = document.createElement("div");
-    joystick.id = "pd-touch-controls";
-    joystick.className = "pd-joystick";
+    const control = document.createElement("div");
+    control.id = "pd-fixed-controls";
+    control.innerHTML = `
+      <div class="outer"></div>
+      <div class="stick"></div>
+    `;
 
-    const knob = document.createElement("div");
-    knob.className = "pd-joystick-knob";
+    document.body.appendChild(control);
 
-    joystick.appendChild(knob);
-    document.body.appendChild(joystick);
+    const stick = control.querySelector(".stick");
+    let active = false;
+    let pointerId = null;
 
-    this.joystickElement = joystick;
+    const move = (e) => {
+      if (!active || e.pointerId !== pointerId) return;
 
-    const move = event => {
-      const rect = joystick.getBoundingClientRect();
+      const rect = control.getBoundingClientRect();
+      const centerX = rect.width / 2;
+      const centerY = rect.height / 2;
 
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
+      let dx = e.clientX - rect.left - centerX;
+      let dy = e.clientY - rect.top - centerY;
 
-      let dx = event.clientX - centerX;
-      let dy = event.clientY - centerY;
+      const max = 42;
+      const length = Math.hypot(dx, dy);
 
-      const maxDistance = rect.width * 0.31;
-      const distance = Math.hypot(dx, dy);
-
-      if (distance > maxDistance) {
-        dx = dx / distance * maxDistance;
-        dy = dy / distance * maxDistance;
+      if (length > max) {
+        dx = dx / length * max;
+        dy = dy / length * max;
       }
 
-      this.joystick.x = Math.abs(dx) < 5 ? 0 : dx / maxDistance;
-      this.joystick.y = Math.abs(dy) < 5 ? 0 : dy / maxDistance;
-      this.joystick.active = true;
+      this.joystick.x = dx / max;
+      this.joystick.y = dy / max;
 
-      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      stick.style.transform =
+        `translate(${dx}px, ${dy}px)`;
     };
 
-    const release = () => {
+    const end = (e) => {
+      if (e.pointerId !== pointerId) return;
+
+      active = false;
+      pointerId = null;
       this.joystick.x = 0;
       this.joystick.y = 0;
-      this.joystick.active = false;
-      knob.style.transform = "translate(0, 0)";
+      stick.style.transform = "translate(0, 0)";
     };
 
-    joystick.addEventListener("pointerdown", event => {
-      event.preventDefault();
-      joystick.setPointerCapture(event.pointerId);
-      move(event);
+    control.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      active = true;
+      pointerId = e.pointerId;
+      control.setPointerCapture(pointerId);
+      move(e);
     });
 
-    joystick.addEventListener("pointermove", event => {
-      if (this.joystick.active) {
-        event.preventDefault();
-        move(event);
-      }
-    });
-
-    joystick.addEventListener("pointerup", release);
-    joystick.addEventListener("pointercancel", release);
-    joystick.addEventListener("lostpointercapture", release);
+    control.addEventListener("pointermove", move);
+    control.addEventListener("pointerup", end);
+    control.addEventListener("pointercancel", end);
   },
 
   update(delta) {
+    const k = this.keys;
     let dx = 0;
     let dy = 0;
 
-    if (this.keys.w || this.keys.arrowup || this.input.up) dy--;
-    if (this.keys.s || this.keys.arrowdown || this.input.down) dy++;
-    if (this.keys.a || this.keys.arrowleft || this.input.left) dx--;
-    if (this.keys.d || this.keys.arrowright || this.input.right) dx++;
+    if (k["w"] || k["arrowup"]) dy -= 1;
+    if (k["s"] || k["arrowdown"]) dy += 1;
+    if (k["a"] || k["arrowleft"]) dx -= 1;
+    if (k["d"] || k["arrowright"]) dx += 1;
 
     dx += this.joystick.x;
     dy += this.joystick.y;
 
     const length = Math.hypot(dx, dy);
 
-    if (length > 0.08) {
-      const divisor = Math.max(1, length);
-
-      dx /= divisor;
-      dy /= divisor;
-
-      this.player.x += dx * this.player.speed * delta;
-      this.player.y += dy * this.player.speed * delta;
-
-      this.player.moving = true;
-
-      if (Math.abs(dx) > Math.abs(dy)) {
-        this.player.direction = dx > 0 ? "right" : "left";
-      } else {
-        this.player.direction = dy > 0 ? "down" : "up";
-      }
-    } else {
-      this.player.moving = false;
+    if (length > 1) {
+      dx /= length;
+      dy /= length;
     }
 
-    const maxX = this.settings.worldWidth * this.settings.tileSize;
-    const maxY = this.settings.worldHeight * this.settings.tileSize;
+    const distance = this.player.speed * delta;
 
-    this.player.x = Math.max(24, Math.min(maxX - 24, this.player.x));
-    this.player.y = Math.max(24, Math.min(maxY - 24, this.player.y));
+    this.player.x += dx * distance;
+    this.player.y += dy * distance;
 
-    this.animation += delta;
+    const margin = this.player.radius + 18;
+
+    // The character cannot leave the fixed dungeon.
+    this.player.x = Math.max(
+      margin,
+      Math.min(this.settings.width - margin, this.player.x)
+    );
+
+    this.player.y = Math.max(
+      margin,
+      Math.min(this.settings.height - margin, this.player.y)
+    );
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+      if (dx !== 0) this.player.direction = dx > 0 ? "right" : "left";
+    } else if (dy !== 0) {
+      this.player.direction = dy > 0 ? "down" : "up";
+    }
+
+    if (length > 0.08) this.animation += delta * 9;
   },
 
-  polygon(points, fill, stroke = null) {
+  drawFloor(x, y, w, h, gx, gy) {
     const ctx = this.ctx;
+    const variation = this.random(gx, gy, 20);
 
-    ctx.beginPath();
-    ctx.moveTo(points[0][0], points[0][1]);
+    ctx.fillStyle = variation > 0.5 ? "#343b36" : "#303832";
+    ctx.fillRect(x, y, w + 1, h + 1);
 
-    for (let i = 1; i < points.length; i++) {
-      ctx.lineTo(points[i][0], points[i][1]);
+    // Uneven stone patches.
+    for (let i = 0; i < 4; i++) {
+      const px = x + this.random(gx, gy, 21 + i) * w;
+      const py = y + this.random(gx, gy, 31 + i) * h;
+      const size = 2 + this.random(gx, gy, 41 + i) * 7;
+
+      ctx.fillStyle = i % 2 ? "#42483f" : "#272f2b";
+      ctx.fillRect(px, py, size, size * 0.55);
     }
 
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-
-    if (stroke) {
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = 2;
+    // Fine stone cracks.
+    if (variation > 0.73) {
+      ctx.strokeStyle = "#202924";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.2, y + h * 0.3);
+      ctx.lineTo(x + w * 0.42, y + h * 0.48);
+      ctx.lineTo(x + w * 0.35, y + h * 0.75);
       ctx.stroke();
     }
-  },
 
-  drawTile(x, y, type, sx, sy) {
-    const ctx = this.ctx;
-    const size = this.settings.tileSize;
-    const n = this.random(x, y, 10);
-
-    const palettes = {
-      floor: ["#302d3b", "#373343", "#3d3746", "#343441"],
-      rock: ["#49404d", "#514755", "#413b4b"],
-      moss: ["#293f3c", "#304a43", "#385349"],
-      rubble: ["#38313d", "#453b49", "#504453"],
-      crystal: ["#252e49", "#303956", "#27334d"],
-      dark: ["#171a2a", "#202033", "#252439"],
-      wall: ["#211f30", "#292539", "#302a40"],
-      water: ["#152b45", "#1b3853", "#21445e"]
-    };
-
-    const colors = palettes[type] || palettes.floor;
-
-    ctx.fillStyle = colors[Math.floor(n * colors.length)];
-    ctx.fillRect(sx, sy, size + 1, size + 1);
-
-    if (type === "water") {
-      this.drawWater(sx, sy, n);
-      return;
-    }
-
-    // Irregular ground patches.
-    ctx.fillStyle = "#090b182b";
-    ctx.beginPath();
-    ctx.ellipse(
-      sx + 15 + n * 12,
-      sy + 19,
-      17 + n * 8,
-      9 + n * 5,
-      n,
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
-
-    // Natural stone cracks.
-    ctx.strokeStyle = "#11111e77";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(sx + 7, sy + 10);
-    ctx.lineTo(sx + 15, sy + 17);
-    ctx.lineTo(sx + 12, sy + 23);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(sx + 34, sy + 24);
-    ctx.lineTo(sx + 29, sy + 31);
-    ctx.lineTo(sx + 39, sy + 39);
-    ctx.stroke();
-
-    // Small reflective stone details.
-    ctx.fillStyle = "#aaa0ad33";
-    ctx.fillRect(sx + 7 + n * 10, sy + 7, 7, 2);
-    ctx.fillRect(sx + 30, sy + 37, 9, 2);
-
-    if (type === "moss") {
-      ctx.fillStyle = "#527a6255";
+    if (variation > 0.84) {
+      ctx.fillStyle = "#53604a";
+      ctx.globalAlpha = 0.55;
       ctx.beginPath();
-      ctx.ellipse(sx + 23, sy + 24, 17, 10, 0.5, 0, Math.PI * 2);
+      ctx.arc(x + w * 0.7, y + h * 0.65, 5, 0, Math.PI * 2);
       ctx.fill();
-
-      ctx.fillStyle = "#91b17b66";
-      ctx.fillRect(sx + 14, sy + 20, 5, 3);
-      ctx.fillRect(sx + 28, sy + 27, 7, 3);
-    }
-
-    if (type === "rock" || type === "rubble" || type === "wall") {
-      this.polygon([
-        [sx + 4, sy + 28],
-        [sx + 11, sy + 15],
-        [sx + 24, sy + 17],
-        [sx + 30, sy + 29],
-        [sx + 21, sy + 40],
-        [sx + 8, sy + 39]
-      ], "#181a2b88");
-
-      ctx.fillStyle = "#9990a044";
-      ctx.fillRect(sx + 11, sy + 17, 10, 2);
-      ctx.fillRect(sx + 27, sy + 31, 7, 2);
-    }
-
-    if (type === "wall") {
-      ctx.fillStyle = "#090b1b66";
-      ctx.fillRect(sx, sy + 35, size, 13);
-
-      this.polygon([
-        [sx + 2, sy + 3],
-        [sx + 18, sy + 0],
-        [sx + 26, sy + 12],
-        [sx + 16, sy + 25],
-        [sx + 3, sy + 19]
-      ], "#49405288");
-    }
-
-    if (type === "dark") {
-      ctx.fillStyle = "#090b1877";
-      ctx.fillRect(sx, sy, size, size);
-    }
-
-    if (type === "crystal") {
-      ctx.fillStyle = "#7288ba33";
-      ctx.fillRect(sx + 5, sy + 5, 30, 35);
+      ctx.globalAlpha = 1;
     }
   },
 
-  drawWater(x, y, n) {
+  drawWall(x, y, w, h, gx, gy) {
     const ctx = this.ctx;
-    const size = this.settings.tileSize;
 
-    ctx.fillStyle = "#101d36";
-    ctx.fillRect(x, y, size, size);
+    ctx.fillStyle = "#171f1c";
+    ctx.fillRect(x, y, w, h);
 
-    ctx.fillStyle = "#28527488";
-    ctx.beginPath();
-    ctx.ellipse(
-      x + 24,
-      y + 24,
-      21,
-      15,
-      n,
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
+    ctx.fillStyle = "#4a5148";
+    ctx.fillRect(x + 2, y + 3, w - 4, h - 7);
 
-    ctx.strokeStyle = "#8dc9df55";
-    ctx.lineWidth = 2;
+    ctx.fillStyle = "#687064";
+    ctx.fillRect(x + 3, y + 3, w - 6, 5);
 
-    const wave = Math.sin(this.animation * 0.04 + n * 8) * 3;
+    ctx.fillStyle = "#303a33";
+    ctx.fillRect(x + 4, y + 10, w - 8, h - 17);
 
-    ctx.beginPath();
-    ctx.moveTo(x + 7, y + 15 + wave);
-    ctx.quadraticCurveTo(x + 23, y + 9 + wave, x + 39, y + 15 + wave);
-    ctx.stroke();
+    // Rock faces.
+    for (let i = 0; i < 4; i++) {
+      const px = x + this.random(gx, gy, 50 + i) * w;
+      const py = y + this.random(gx, gy, 60 + i) * h;
 
-    ctx.beginPath();
-    ctx.moveTo(x + 12, y + 34 - wave);
-    ctx.quadraticCurveTo(x + 25, y + 28 - wave, x + 36, y + 34 - wave);
-    ctx.stroke();
+      ctx.fillStyle = i % 2 ? "#222c27" : "#596054";
+      ctx.fillRect(px, py, 5, 4);
+    }
+
+    ctx.fillStyle = "#101713";
+    ctx.fillRect(x, y + h - 4, w, 4);
   },
 
-  drawCrystal(x, y, scale = 1, color = "blue") {
+  drawCrystal(x, y, size) {
     const ctx = this.ctx;
-
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(scale, scale);
+    ctx.scale(size, size);
 
-    const main = color === "purple" ? "#6554b7" : "#397cb4";
-    const light = color === "purple" ? "#c4a3ff" : "#a6e8ff";
-    const dark = color === "purple" ? "#30275e" : "#173c6c";
+    ctx.shadowColor = "#56c9e8";
+    ctx.shadowBlur = 17;
 
-    // Ground shadow.
-    ctx.fillStyle = "#05081699";
+    ctx.fillStyle = "#176d83";
     ctx.beginPath();
-    ctx.ellipse(0, 5, 26, 9, 0, 0, Math.PI * 2);
+    ctx.moveTo(0, -18);
+    ctx.lineTo(9, -4);
+    ctx.lineTo(5, 12);
+    ctx.lineTo(-5, 12);
+    ctx.lineTo(-9, -4);
+    ctx.closePath();
     ctx.fill();
 
-    // Back crystal.
-    this.polygon([
-      [-20, 0], [-16, -31], [-7, -48],
-      [0, -12], [-6, 3]
-    ], dark);
-
-    // Main crystal.
-    ctx.shadowColor = light;
-    ctx.shadowBlur = 18;
-
-    this.polygon([
-      [-12, 3], [-14, -25], [-3, -62],
-      [12, -29], [13, 2], [0, 12]
-    ], main);
-
     ctx.shadowBlur = 0;
+    ctx.fillStyle = "#62d7e8";
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(2, 3);
+    ctx.lineTo(-5, 12);
+    ctx.lineTo(-9, -4);
+    ctx.closePath();
+    ctx.fill();
 
-    this.polygon([
-      [-3, -62], [2, -28], [0, 12],
-      [-12, 3], [-14, -25]
-    ], light);
-
-    this.polygon([
-      [-3, -62], [12, -29], [2, -28]
-    ], "#e0f6ff");
-
-    // Smaller side shard.
-    this.polygon([
-      [10, 2], [17, -20], [28, -36],
-      [30, -4], [21, 8]
-    ], dark);
-
-    this.polygon([
-      [17, -20], [28, -36], [24, -8]
-    ], light);
-
-    // Tiny glint.
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(-5, -48, 3, 9);
+    ctx.fillStyle = "#b0f4f4";
+    ctx.fillRect(-1, -13, 2, 12);
 
     ctx.restore();
   },
 
-  drawDecoration(item, cameraX, cameraY) {
+  drawRock(x, y, size) {
     const ctx = this.ctx;
-    const size = this.settings.tileSize;
 
-    const x = item.x * size - cameraX + size / 2;
-    const y = item.y * size - cameraY + size / 2;
+    ctx.fillStyle = "#151b18";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 5, 13 * size, 7 * size, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    if (
-      x < -150 || y < -150 ||
-      x > window.innerWidth + 150 ||
-      y > window.innerHeight + 150
-    ) return;
+    ctx.fillStyle = "#62685c";
+    ctx.beginPath();
+    ctx.moveTo(x - 12 * size, y + 3);
+    ctx.lineTo(x - 8 * size, y - 8 * size);
+    ctx.lineTo(x + 2 * size, y - 12 * size);
+    ctx.lineTo(x + 12 * size, y - 3 * size);
+    ctx.lineTo(x + 9 * size, y + 6 * size);
+    ctx.lineTo(x - 5 * size, y + 7 * size);
+    ctx.closePath();
+    ctx.fill();
 
-    ctx.save();
-
-    if (item.type === "crystal" || item.type === "largeCrystal") {
-      this.drawCrystal(
-        x,
-        y,
-        item.scale || 1,
-        item.color || "blue"
-      );
-    }
-
-    if (item.type === "wallCrystal") {
-      this.drawCrystal(x, y + 8, item.scale || 0.8, "purple");
-    }
-
-    if (item.type === "rock") {
-      ctx.fillStyle = "#101321";
-      ctx.beginPath();
-      ctx.ellipse(x, y + 8, 18, 9, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      this.polygon([
-        [x - 17, y + 5],
-        [x - 10, y - 10],
-        [x + 5, y - 15],
-        [x + 18, y - 3],
-        [x + 13, y + 8],
-        [x - 8, y + 12]
-      ], "#575064");
-
-      ctx.fillStyle = "#aaa0ad66";
-      ctx.fillRect(x - 7, y - 8, 10, 3);
-    }
-
-    if (item.type === "lantern") {
-      ctx.fillStyle = "#100d13";
-      ctx.fillRect(x - 4, y - 5, 9, 18);
-
-      ctx.shadowColor = "#ffb65d";
-      ctx.shadowBlur = 24;
-
-      ctx.fillStyle = "#ffd18a";
-      ctx.fillRect(x - 4, y - 7, 8, 10);
-
-      ctx.shadowBlur = 0;
-
-      ctx.strokeStyle = "#987348";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x - 7, y - 11, 14, 17);
-    }
-
-    if (item.type === "campfire") {
-      ctx.fillStyle = "#11101a";
-      ctx.beginPath();
-      ctx.ellipse(x, y + 12, 24, 10, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = "#826045";
-      ctx.lineWidth = 5;
-
-      ctx.beginPath();
-      ctx.moveTo(x - 14, y + 8);
-      ctx.lineTo(x + 13, y + 15);
-      ctx.moveTo(x + 13, y + 8);
-      ctx.lineTo(x - 13, y + 15);
-      ctx.stroke();
-
-      const flicker = Math.sin(this.animation * 0.2) * 3;
-
-      ctx.shadowColor = "#ff8b39";
-      ctx.shadowBlur = 25;
-
-      this.polygon([
-        [x, y - 23 - flicker],
-        [x + 12, y + 5],
-        [x, y + 10],
-        [x - 10, y + 5]
-      ], "#f18a3d");
-
-      this.polygon([
-        [x, y - 13],
-        [x + 5, y + 4],
-        [x - 5, y + 4]
-      ], "#ffe2a0");
-
-      ctx.shadowBlur = 0;
-    }
-
-    if (item.type === "mushroom") {
-      ctx.fillStyle = "#d7c6a1";
-      ctx.fillRect(x - 3, y - 3, 6, 11);
-
-      ctx.fillStyle = "#a45e91";
-      ctx.beginPath();
-      ctx.ellipse(x, y - 4, 10, 6, 0, Math.PI, 0);
-      ctx.fill();
-
-      ctx.fillStyle = "#f3c9e8";
-      ctx.fillRect(x - 3, y - 8, 3, 2);
-    }
-
-    if (item.type === "ruin") {
-      ctx.fillStyle = "#171827";
-      ctx.fillRect(x - 17, y - 2, 34, 17);
-
-      ctx.fillStyle = "#696071";
-      ctx.fillRect(x - 16, y - 8, 12, 22);
-      ctx.fillRect(x + 5, y - 14, 11, 28);
-      ctx.fillRect(x - 21, y - 15, 42, 7);
-
-      ctx.fillStyle = "#9c91a0";
-      ctx.fillRect(x - 15, y - 8, 3, 17);
-      ctx.fillRect(x + 7, y - 14, 3, 20);
-    }
-
-    if (item.type === "crate") {
-      ctx.fillStyle = "#281d1b";
-      ctx.fillRect(x - 15, y - 12, 30, 25);
-
-      ctx.fillStyle = "#795039";
-      ctx.fillRect(x - 13, y - 10, 26, 21);
-
-      ctx.strokeStyle = "#c49a63";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(x - 13, y - 10, 26, 21);
-
-      ctx.beginPath();
-      ctx.moveTo(x - 11, y - 9);
-      ctx.lineTo(x + 11, y + 9);
-      ctx.moveTo(x + 11, y - 9);
-      ctx.lineTo(x - 11, y + 9);
-      ctx.stroke();
-    }
-
-    if (item.type === "tent") {
-      ctx.fillStyle = "#161622";
-      ctx.beginPath();
-      ctx.ellipse(x, y + 14, 34, 12, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      this.polygon([
-        [x - 30, y + 13],
-        [x, y - 29],
-        [x + 30, y + 13]
-      ], "#57433b", "#a1825b");
-
-      this.polygon([
-        [x - 2, y - 25],
-        [x + 2, y + 10],
-        [x + 25, y + 12]
-      ], "#876447");
-
-      ctx.fillStyle = "#241d24";
-      ctx.fillRect(x - 7, y + 1, 14, 12);
-    }
-
-    if (item.type === "bridge") {
-      ctx.fillStyle = "#191720";
-      ctx.fillRect(x - 25, y - 15, 50, 35);
-
-      ctx.fillStyle = "#68472e";
-      ctx.fillRect(x - 23, y - 11, 46, 25);
-
-      ctx.strokeStyle = "#a77b4c";
-      ctx.lineWidth = 3;
-
-      for (let i = -16; i <= 16; i += 11) {
-        ctx.beginPath();
-        ctx.moveTo(x + i, y - 11);
-        ctx.lineTo(x + i, y + 14);
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = "#c19a65";
-      ctx.fillRect(x - 23, y - 13, 46, 3);
-    }
-
-    if (item.type === "waterfall") {
-      ctx.fillStyle = "#3c83aa99";
-      ctx.fillRect(x - 9, y - 24, 18, 48);
-
-      ctx.fillStyle = "#b4eaff99";
-      ctx.fillRect(x - 3, y - 21, 4, 41);
-
-      ctx.fillStyle = "#d9f5ff88";
-      ctx.fillRect(x + 4, y - 15, 2, 29);
-    }
-
-    ctx.restore();
+    ctx.fillStyle = "#858777";
+    ctx.fillRect(x - 5 * size, y - 7 * size, 7 * size, 3 * size);
   },
 
-  drawPlayer(screenX, screenY) {
+  drawMushroom(x, y, size) {
+    const ctx = this.ctx;
+
+    ctx.fillStyle = "#b9c3a0";
+    ctx.fillRect(x - 2 * size, y - 1 * size, 4 * size, 9 * size);
+
+    ctx.fillStyle = "#a64d55";
+    ctx.beginPath();
+    ctx.ellipse(x, y, 8 * size, 5 * size, 0, Math.PI, 0);
+    ctx.fill();
+
+    ctx.fillStyle = "#e5c9a0";
+    ctx.fillRect(x - 3 * size, y - 3 * size, 2 * size, 2 * size);
+    ctx.fillRect(x + 2 * size, y - 2 * size, 2 * size, 2 * size);
+  },
+
+  drawLantern(x, y, size) {
+    const ctx = this.ctx;
+
+    const glow = ctx.createRadialGradient(x, y, 2, x, y, 48 * size);
+    glow.addColorStop(0, "rgba(255,190,92,.22)");
+    glow.addColorStop(1, "rgba(255,150,50,0)");
+
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, 48 * size, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#191d18";
+    ctx.fillRect(x - 5 * size, y - 9 * size, 10 * size, 17 * size);
+
+    ctx.fillStyle = "#a56c35";
+    ctx.fillRect(x - 4 * size, y - 8 * size, 8 * size, 12 * size);
+
+    ctx.fillStyle = "#ffe0a0";
+    ctx.fillRect(x - 2 * size, y - 6 * size, 4 * size, 7 * size);
+  },
+
+  drawPlayer() {
     const ctx = this.ctx;
     const p = this.player;
-
     const a = p.appearance || {};
 
     const skin = a.skin || "#c99573";
     const hair = a.hair || "#563522";
-    const eyes = a.eyes || "#5795bd";
     const clothing = a.clothing || "#465d48";
-    const hairstyle = a.hairstyle || "Short";
-    const accessory = a.accessory || "None";
 
-    const bob = p.moving
-      ? Math.sin(this.animation * 0.5) * 2
-      : 0;
+    const moving =
+      this.keys["w"] || this.keys["a"] ||
+      this.keys["s"] || this.keys["d"] ||
+      this.joystick.x || this.joystick.y;
+
+    const bob = moving ? Math.sin(this.animation) * 2 : 0;
 
     ctx.save();
-    ctx.translate(
-      Math.round(screenX),
-      Math.round(screenY + bob)
-    );
+    ctx.translate(p.x, p.y + bob);
 
-    // Shadow.
-    ctx.fillStyle = "#050611bb";
+    // Ground shadow.
+    ctx.fillStyle = "#080d0b";
     ctx.beginPath();
-    ctx.ellipse(0, 17, 19, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 10, 14, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Boots.
-    ctx.fillStyle = "#201b23";
-    ctx.fillRect(-11, 11, 9, 10);
-    ctx.fillRect(3, 11, 9, 10);
+    ctx.fillStyle = "#29231d";
+    ctx.fillRect(-9, 5, 7, 8);
+    ctx.fillRect(3, 5, 7, 8);
 
-    ctx.fillStyle = "#70543c";
-    ctx.fillRect(-10, 11, 7, 3);
-    ctx.fillRect(4, 11, 7, 3);
+    // Backpack.
+    ctx.fillStyle = "#44372b";
+    ctx.fillRect(-12, -5, 24, 15);
 
-    // Legs.
-    ctx.fillStyle = "#343344";
-    ctx.fillRect(-10, 5, 8, 10);
-    ctx.fillRect(3, 5, 8, 10);
-
-    // Main clothing.
-    ctx.fillStyle = clothing;
-    ctx.fillRect(-12, -10, 24, 19);
-    ctx.fillRect(-15, -7, 30, 10);
-
-    ctx.fillStyle = "#ffffff30";
-    ctx.fillRect(-9, -8, 4, 12);
-
-    ctx.fillStyle = "#00000044";
-    ctx.fillRect(-12, 5, 24, 4);
-
-    // Belt.
-    ctx.fillStyle = "#59402d";
-    ctx.fillRect(-11, 4, 22, 3);
-
-    ctx.fillStyle = "#d8b777";
-    ctx.fillRect(-2, 4, 4, 3);
-
-    // Arms.
-    ctx.fillStyle = skin;
-    ctx.fillRect(-16, -6, 5, 12);
-    ctx.fillRect(11, -6, 5, 12);
+    // Body / tunic.
+    ctx.fillStyle = "#1c2923";
+    ctx.fillRect(-10, -7, 20, 19);
 
     ctx.fillStyle = clothing;
-    ctx.fillRect(-17, -8, 6, 7);
-    ctx.fillRect(11, -8, 6, 7);
+    ctx.fillRect(-8, -9, 16, 19);
+
+    ctx.fillStyle = "#8b7953";
+    ctx.fillRect(-8, 3, 16, 3);
 
     // Head.
     ctx.fillStyle = skin;
-    ctx.fillRect(-9, -25, 18, 18);
-    ctx.fillRect(-4, -9, 8, 5);
-
-    ctx.fillStyle = "#ffffff22";
-    ctx.fillRect(-7, -23, 3, 10);
+    ctx.fillRect(-7, -20, 14, 13);
 
     // Hair.
-    if (hairstyle !== "Bald") {
-      ctx.fillStyle = hair;
-      ctx.fillRect(-10, -29, 20, 8);
+    ctx.fillStyle = hair;
+    ctx.fillRect(-8, -23, 16, 6);
+    ctx.fillRect(-8, -19, 3, 7);
+    ctx.fillRect(5, -19, 3, 7);
 
-      if (hairstyle === "Long") {
-        ctx.fillRect(-11, -23, 5, 27);
-        ctx.fillRect(6, -23, 5, 27);
-      }
+    // Face direction.
+    ctx.fillStyle = "#29231f";
 
-      if (hairstyle === "Spiky") {
-        ctx.fillRect(-9, -34, 5, 9);
-        ctx.fillRect(-3, -37, 6, 12);
-        ctx.fillRect(4, -34, 5, 9);
-      }
-
-      if (hairstyle === "Messy") {
-        ctx.fillRect(-13, -32, 7, 9);
-        ctx.fillRect(-4, -35, 7, 10);
-        ctx.fillRect(5, -32, 8, 9);
-      }
-    }
-
-    // Eyes.
-    ctx.fillStyle = eyes;
-
-    if (p.direction === "up") {
-      ctx.fillRect(-5, -19, 4, 2);
-      ctx.fillRect(2, -19, 4, 2);
+    if (p.direction === "down") {
+      ctx.fillRect(-4, -15, 2, 2);
+      ctx.fillRect(3, -15, 2, 2);
     } else if (p.direction === "left") {
-      ctx.fillRect(-7, -17, 3, 3);
+      ctx.fillRect(-6, -15, 2, 2);
     } else if (p.direction === "right") {
-      ctx.fillRect(4, -17, 3, 3);
-    } else {
-      ctx.fillRect(-6, -17, 4, 3);
-      ctx.fillRect(2, -17, 4, 3);
+      ctx.fillRect(4, -15, 2, 2);
     }
 
-    // Accessories.
-    if (accessory === "Crown") {
-      ctx.fillStyle = "#e5bd52";
-      ctx.fillRect(-10, -34, 20, 5);
-      ctx.fillRect(-9, -39, 5, 7);
-      ctx.fillRect(-2, -41, 5, 9);
-      ctx.fillRect(5, -39, 5, 7);
-    }
+    // Hood / shoulder details.
+    ctx.fillStyle = "#87917a";
+    ctx.fillRect(-10, -7, 3, 9);
+    ctx.fillRect(7, -7, 3, 9);
 
-    if (accessory === "Hood") {
-      ctx.strokeStyle = "#29233f";
-      ctx.lineWidth = 5;
-      ctx.strokeRect(-12, -30, 24, 24);
-    }
+    // Small belt buckle.
+    ctx.fillStyle = "#d5b66e";
+    ctx.fillRect(-2, 2, 4, 4);
 
-    if (accessory === "Headband") {
-      ctx.fillStyle = "#a52e55";
-      ctx.fillRect(-10, -23, 20, 4);
-    }
-
-    if (accessory === "Glasses") {
-      ctx.strokeStyle = "#d6b77b";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(-8, -19, 7, 6);
-      ctx.strokeRect(1, -19, 7, 6);
+    // Accessory.
+    if (a.accessory && a.accessory !== "None") {
+      ctx.fillStyle = "#c9b16d";
+      ctx.fillRect(-9, -23, 18, 3);
     }
 
     ctx.restore();
   },
 
-  drawLighting(width, height) {
-    const ctx = this.ctx;
-
-    // Dark cave edges.
-    const darkness = ctx.createRadialGradient(
-      width / 2,
-      height / 2,
-      80,
-      width / 2,
-      height / 2,
-      Math.max(width, height) * 0.75
-    );
-
-    darkness.addColorStop(0, "#08091a00");
-    darkness.addColorStop(0.55, "#08091a35");
-    darkness.addColorStop(1, "#050611e8");
-
-    ctx.fillStyle = darkness;
-    ctx.fillRect(0, 0, width, height);
-
-    // Player's ambient light.
-    const light = ctx.createRadialGradient(
-      width / 2,
-      height / 2,
-      5,
-      width / 2,
-      height / 2,
-      250
-    );
-
-    light.addColorStop(0, "#9acbff24");
-    light.addColorStop(0.5, "#527bc51b");
-    light.addColorStop(1, "transparent");
-
-    ctx.fillStyle = light;
-    ctx.fillRect(0, 0, width, height);
-
-    // Campfire glow near the starting camp.
-    const cameraX = this.player.x - width / 2;
-    const cameraY = this.player.y - height / 2;
-
-    const fireX = 87 * this.settings.tileSize + 24 - cameraX;
-    const fireY = 87 * this.settings.tileSize + 24 - cameraY;
-
-    const fire = ctx.createRadialGradient(
-      fireX, fireY, 5,
-      fireX, fireY, 170
-    );
-
-    fire.addColorStop(0, "#ffad4b30");
-    fire.addColorStop(1, "transparent");
-
-    ctx.fillStyle = fire;
-    ctx.fillRect(0, 0, width, height);
-  },
-
   render() {
-    if (!this.ctx) return;
-
     const ctx = this.ctx;
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    const size = this.settings.tileSize;
+    const { width, height, cols, rows, tileW, tileH } = this.settings;
 
+    // Fixed camera: draw directly in screen coordinates.
     ctx.clearRect(0, 0, width, height);
 
-    const cameraX = this.player.x - width / 2;
-    const cameraY = this.player.y - height / 2;
+    const bg = ctx.createLinearGradient(0, 0, width, height);
+    bg.addColorStop(0, "#1b2520");
+    bg.addColorStop(1, "#101713");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
 
-    const startX = Math.max(0, Math.floor(cameraX / size) - 2);
-    const startY = Math.max(0, Math.floor(cameraY / size) - 2);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const px = x * tileW;
+        const py = y * tileH;
+        const type = this.map[y]?.[x] || "floor";
 
-    const endX = Math.min(
-      this.settings.worldWidth,
-      startX + Math.ceil(width / size) + 5
-    );
+        if (type === "wall") {
+          this.drawWall(px, py, tileW, tileH, x, y);
+        } else {
+          this.drawFloor(px, py, tileW, tileH, x, y);
 
-    const endY = Math.min(
-      this.settings.worldHeight,
-      startY + Math.ceil(height / size) + 5
-    );
+          if (type === "moss") {
+            ctx.fillStyle = "rgba(91,119,72,.22)";
+            ctx.beginPath();
+            ctx.ellipse(
+              px + tileW / 2,
+              py + tileH / 2,
+              tileW * .35,
+              tileH * .22,
+              .4, 0, Math.PI * 2
+            );
+            ctx.fill();
+          }
 
-    // Draw ground.
-    for (let y = startY; y < endY; y++) {
-      for (let x = startX; x < endX; x++) {
-        const tile = this.world.tiles[y]?.[x] || "wall";
+          if (type === "dark") {
+            ctx.fillStyle = "rgba(9,16,13,.28)";
+            ctx.fillRect(px, py, tileW, tileH);
+          }
 
-        const sx = x * size - cameraX;
-        const sy = y * size - cameraY;
+          if (type === "rubble") {
+            ctx.fillStyle = "#73776a";
+            ctx.fillRect(px + 10, py + 13, 8, 5);
+            ctx.fillRect(px + 27, py + 27, 5, 4);
+          }
 
-        this.drawTile(x, y, tile, sx, sy);
+          if (type === "crystal") {
+            this.drawCrystal(px + tileW / 2, py + tileH / 2, .65);
+          }
+        }
       }
     }
 
-    // Draw environmental objects.
-    for (const item of this.world.decorations) {
-      if (
-        item.x >= startX - 3 &&
-        item.x <= endX + 3 &&
-        item.y >= startY - 3 &&
-        item.y <= endY + 3
-      ) {
-        this.drawDecoration(item, cameraX, cameraY);
+    // Draw props in vertical order.
+    const sorted = [...this.props].sort((a, b) => a.y - b.y);
+
+    for (const prop of sorted) {
+      const x = (prop.x + .5) * tileW;
+      const y = (prop.y + .5) * tileH;
+
+      if (prop.type === "crystal") {
+        this.drawCrystal(x, y, prop.size);
+      } else if (prop.type === "rock") {
+        this.drawRock(x, y, prop.size);
+      } else if (prop.type === "mushroom") {
+        this.drawMushroom(x, y, prop.size);
+      } else if (prop.type === "lantern") {
+        this.drawLantern(x, y, prop.size);
       }
     }
 
-    this.drawPlayer(width / 2, height / 2);
-    this.drawLighting(width, height);
+    this.drawPlayer();
+
+    // Soft cave atmosphere around the edges.
+    const vignette = ctx.createRadialGradient(
+      width / 2, height / 2, Math.min(width, height) * .2,
+      width / 2, height / 2, Math.max(width, height) * .72
+    );
+
+    vignette.addColorStop(0, "rgba(0,0,0,0)");
+    vignette.addColorStop(1, "rgba(0,0,0,.48)");
+
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, width, height);
   },
 
-  frame(timestamp) {
+  frame(time) {
     if (!this.running) return;
 
-    const delta = Math.min(
-      (timestamp - this.lastFrame) / 16.67,
-      2
-    );
-
-    this.lastFrame = timestamp;
+    const delta = Math.min((time - this.lastFrame) / 1000 || 0, 0.04);
+    this.lastFrame = time;
 
     this.update(delta);
     this.render();
 
-    requestAnimationFrame(time => this.frame(time));
+    this.frameId = requestAnimationFrame(t => this.frame(t));
   },
 
   start() {
@@ -1163,36 +737,21 @@ export const Game = {
 
     this.running = true;
     this.lastFrame = performance.now();
-
-    requestAnimationFrame(time => this.frame(time));
+    this.frameId = requestAnimationFrame(t => this.frame(t));
   },
 
   stop() {
     this.running = false;
 
-    const controls = document.getElementById("pd-touch-controls");
-    if (controls) controls.remove();
-
-    this.joystickElement = null;
-    this.joystick = { x: 0, y: 0, active: false };
-
-    this.input = {
-      up: false,
-      down: false,
-      left: false,
-      right: false
-    };
+    if (this.frameId) {
+      cancelAnimationFrame(this.frameId);
+      this.frameId = null;
+    }
 
     this.keys = {};
+    this.joystick.x = 0;
+    this.joystick.y = 0;
 
-    if (this.resizeHandler) {
-      window.removeEventListener("resize", this.resizeHandler);
-    }
-
-    if (this.keyDownHandler) {
-      window.removeEventListener("keydown", this.keyDownHandler);
-      window.removeEventListener("keyup", this.keyUpHandler);
-      window.removeEventListener("blur", this.blurHandler);
-    }
+    document.getElementById("pd-fixed-controls")?.remove();
   }
 };
