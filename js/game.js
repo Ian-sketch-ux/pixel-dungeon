@@ -1,7 +1,7 @@
 
 /* =========================================
-   PIXEL DUNGEON - FIXED SCREEN ENGINE V2
-   Faster movement / stationary camera
+   PIXEL DUNGEON - FIXED SCREEN ENGINE V3
+   Fast movement / stationary camera
    Mobile joystick + desktop keyboard
    ========================================= */
 
@@ -54,6 +54,7 @@ export const Game = {
         this.resize();
         this.generateWorld();
       };
+
       window.addEventListener("resize", this.resizeHandler);
     }
   },
@@ -185,6 +186,7 @@ export const Game = {
     if (this.keyDownHandler) {
       window.removeEventListener("keydown", this.keyDownHandler);
       window.removeEventListener("keyup", this.keyUpHandler);
+      window.removeEventListener("blur", this.blurHandler);
     }
 
     this.keyDownHandler = (e) => {
@@ -347,8 +349,11 @@ export const Game = {
       dy /= length;
     }
 
-    this.player.x += dx * this.player.speed * delta;
-    this.player.y += dy * this.player.speed * delta;
+    // Increased movement speed: 2.5 times normal.
+    const movementSpeed = this.player.speed * 2.5;
+
+    this.player.x += dx * movementSpeed * delta;
+    this.player.y += dy * movementSpeed * delta;
 
     const margin = this.player.radius + 18;
 
@@ -542,22 +547,18 @@ export const Game = {
     ctx.save();
     ctx.translate(p.x, p.y);
 
-    // Ground shadow.
     ctx.fillStyle = "#080d0b";
     ctx.beginPath();
     ctx.ellipse(0, 10, 14, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Boots.
     ctx.fillStyle = "#29231d";
     ctx.fillRect(-9, 5, 7, 8);
     ctx.fillRect(3, 5, 7, 8);
 
-    // Backpack.
     ctx.fillStyle = "#44372b";
     ctx.fillRect(-12, -5, 24, 15);
 
-    // Body.
     ctx.fillStyle = "#1c2923";
     ctx.fillRect(-10, -7, 20, 19);
 
@@ -567,17 +568,14 @@ export const Game = {
     ctx.fillStyle = "#8b7953";
     ctx.fillRect(-8, 3, 16, 3);
 
-    // Head.
     ctx.fillStyle = skin;
     ctx.fillRect(-7, -20, 14, 13);
 
-    // Hair.
     ctx.fillStyle = hair;
     ctx.fillRect(-8, -23, 16, 6);
     ctx.fillRect(-8, -19, 3, 7);
     ctx.fillRect(5, -19, 3, 7);
 
-    // Face direction.
     ctx.fillStyle = "#29231f";
 
     if (p.direction === "down") {
@@ -589,12 +587,10 @@ export const Game = {
       ctx.fillRect(4, -15, 2, 2);
     }
 
-    // Shoulder details.
     ctx.fillStyle = "#87917a";
     ctx.fillRect(-10, -7, 3, 9);
     ctx.fillRect(7, -7, 3, 9);
 
-    // Belt buckle.
     ctx.fillStyle = "#d5b66e";
     ctx.fillRect(-2, 2, 4, 4);
 
