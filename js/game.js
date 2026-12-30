@@ -1,7 +1,7 @@
 
 /* =====================================
-   PIXEL DUNGEON - GAME ENGINE V2
-   Mobile + Desktop Controls
+   PIXEL DUNGEON - GAME ENGINE V3
+   Custom Character + Mobile + Desktop
    ===================================== */
 
 export const Game = {
@@ -24,7 +24,8 @@ export const Game = {
     health: 100,
     maxHealth: 100,
     direction: "down",
-    moving: false
+    moving: false,
+    appearance: null
   },
 
   world: {
@@ -48,11 +49,14 @@ export const Game = {
     this.resize();
     this.generateWorld();
     this.setupControls();
-    this.createMobileControls();
+
+    // Mobile controls are created by main.js only.
+    const oldControls = document.getElementById("pd-touch-controls");
+    if (oldControls) oldControls.remove();
 
     window.addEventListener("resize", () => this.resize());
 
-    console.log("Pixel Dungeon V2 initialized.");
+    console.log("Pixel Dungeon V3 initialized.");
   },
 
   resize() {
@@ -104,7 +108,10 @@ export const Game = {
     window.addEventListener("keydown", e => {
       const k = e.key.toLowerCase();
 
-      if (["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"].includes(k)) {
+      if (
+        ["w", "a", "s", "d", "arrowup", "arrowdown",
+         "arrowleft", "arrowright"].includes(k)
+      ) {
         e.preventDefault();
         this.keys[k] = true;
       }
@@ -122,77 +129,6 @@ export const Game = {
         left: false,
         right: false
       };
-    });
-  },
-
-  createMobileControls() {
-    const old = document.getElementById("pd-touch-controls");
-    if (old) old.remove();
-
-    const controls = document.createElement("div");
-    controls.id = "pd-touch-controls";
-
-    controls.innerHTML = `
-      <style>
-        #pd-touch-controls {
-          position:fixed;
-          bottom:25px;
-          left:20px;
-          z-index:20;
-          display:grid;
-          grid-template-columns:repeat(3,58px);
-          grid-template-rows:repeat(2,58px);
-          gap:6px;
-          touch-action:none;
-          user-select:none;
-        }
-        #pd-touch-controls button {
-          border:1px solid #c3a16a;
-          background:#17191ddd;
-          color:#f2d5a0;
-          border-radius:12px;
-          font-size:25px;
-          touch-action:none;
-          -webkit-user-select:none;
-        }
-        #pd-touch-controls button:active {
-          background:#80613b;
-        }
-        #pd-touch-controls .up {grid-column:2;grid-row:1}
-        #pd-touch-controls .left {grid-column:1;grid-row:2}
-        #pd-touch-controls .down {grid-column:2;grid-row:2}
-        #pd-touch-controls .right {grid-column:3;grid-row:2}
-        @media(min-width:800px) {
-          #pd-touch-controls {opacity:.45}
-        }
-      </style>
-
-      <button class="up" data-dir="up">▲</button>
-      <button class="left" data-dir="left">◀</button>
-      <button class="down" data-dir="down">▼</button>
-      <button class="right" data-dir="right">▶</button>
-    `;
-
-    document.body.appendChild(controls);
-
-    controls.querySelectorAll("button").forEach(button => {
-      const dir = button.dataset.dir;
-
-      const start = e => {
-        e.preventDefault();
-        this.input[dir] = true;
-        button.setPointerCapture?.(e.pointerId);
-      };
-
-      const end = e => {
-        e.preventDefault();
-        this.input[dir] = false;
-      };
-
-      button.addEventListener("pointerdown", start);
-      button.addEventListener("pointerup", end);
-      button.addEventListener("pointercancel", end);
-      button.addEventListener("lostpointercapture", end);
     });
   },
 
@@ -249,8 +185,6 @@ export const Game = {
     ctx.fillStyle = colors[type] || colors.floor;
     ctx.fillRect(sx, sy, size, size);
 
-    const variation = this.random(x + 500, y + 500);
-
     ctx.fillStyle = "#ffffff08";
     ctx.fillRect(sx + 5, sy + 5, size - 10, 2);
 
@@ -280,67 +214,157 @@ export const Game = {
 
   drawPlayer(screenX, screenY) {
     const ctx = this.ctx;
+    const p = this.player;
 
-    const bob = this.player.moving
-      ? Math.sin(this.animation * 0.5) * 3
+    const appearance = p.appearance || {
+      skin: "#c99573",
+      hair: "#563522",
+      eyes: "#5795bd",
+      clothing: "#465d48",
+      hairstyle: "Short",
+      accessory: "None",
+      gender: "Neutral"
+    };
+
+    const skin = appearance.skin || "#c99573";
+    const hair = appearance.hair || "#563522";
+    const eyes = appearance.eyes || "#5795bd";
+    const clothing = appearance.clothing || "#465d48";
+    const hairstyle = appearance.hairstyle || "Short";
+    const accessory = appearance.accessory || "None";
+
+    const bob = p.moving
+      ? Math.sin(this.animation * 0.5) * 2
       : 0;
 
     ctx.save();
-    ctx.translate(screenX, screenY + bob);
+    ctx.translate(Math.round(screenX), Math.round(screenY + bob));
 
-    // Shadow
+    // Ground shadow
     ctx.fillStyle = "#00000080";
     ctx.beginPath();
-    ctx.ellipse(0, 19, 19, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 16, 19, 8, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    // Cape
-    ctx.fillStyle = "#42151c";
-    ctx.beginPath();
-    ctx.moveTo(-13, -7);
-    ctx.lineTo(13, -7);
-    ctx.lineTo(17, 16);
-    ctx.lineTo(-17, 16);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#781f2b";
-    ctx.fillRect(-11, -5, 22, 18);
-
-    // Body
-    ctx.fillStyle = "#25232a";
-    ctx.fillRect(-10, -9, 20, 22);
-
-    // Hood
-    ctx.fillStyle = "#17151b";
-    ctx.beginPath();
-    ctx.arc(0, -12, 15, Math.PI, 0);
-    ctx.lineTo(13, 3);
-    ctx.lineTo(-13, 3);
-    ctx.closePath();
-    ctx.fill();
-
-    // Face
-    ctx.fillStyle = "#bd8976";
-    ctx.fillRect(-7, -13, 14, 12);
-
-    // Hair / hood shadow
-    ctx.fillStyle = "#151217";
-    ctx.fillRect(-8, -15, 16, 6);
-
-    // Eyes
-    ctx.fillStyle = "#e5b4a0";
-    ctx.fillRect(-5, -7, 3, 2);
-    ctx.fillRect(3, -7, 3, 2);
-
-    // Red scarf
-    ctx.fillStyle = "#8e1d2b";
-    ctx.fillRect(-11, 0, 22, 5);
 
     // Boots
-    ctx.fillStyle = "#171419";
-    ctx.fillRect(-10, 12, 8, 7);
-    ctx.fillRect(3, 12, 8, 7);
+    ctx.fillStyle = "#211c1b";
+    ctx.fillRect(-11, 9, 9, 10);
+    ctx.fillRect(3, 9, 9, 10);
+
+    // Legs
+    ctx.fillStyle = "#343039";
+    ctx.fillRect(-10, 5, 8, 10);
+    ctx.fillRect(3, 5, 8, 10);
+
+    // Body / clothing
+    ctx.fillStyle = clothing;
+    ctx.fillRect(-12, -9, 24, 19);
+
+    // Clothing shading
+    ctx.fillStyle = "#00000030";
+    ctx.fillRect(-12, 3, 24, 5);
+    ctx.fillStyle = "#ffffff20";
+    ctx.fillRect(-9, -7, 4, 11);
+
+    // Arms
+    ctx.fillStyle = skin;
+    ctx.fillRect(-16, -7, 5, 12);
+    ctx.fillRect(11, -7, 5, 12);
+
+    // Head
+    ctx.fillStyle = skin;
+    ctx.fillRect(-9, -24, 18, 17);
+
+    // Ears
+    ctx.fillRect(-12, -20, 4, 6);
+    ctx.fillRect(8, -20, 4, 6);
+
+    // Hair
+    if (hairstyle !== "Bald") {
+      ctx.fillStyle = hair;
+
+      // Main hair cap
+      ctx.fillRect(-10, -27, 20, 7);
+
+      if (hairstyle === "Long") {
+        ctx.fillRect(-11, -21, 5, 19);
+        ctx.fillRect(6, -21, 5, 19);
+      }
+
+      if (hairstyle === "Spiky") {
+        ctx.fillRect(-9, -32, 5, 8);
+        ctx.fillRect(-3, -35, 6, 11);
+        ctx.fillRect(4, -32, 5, 8);
+      }
+
+      if (hairstyle === "Messy") {
+        ctx.fillRect(-13, -30, 7, 8);
+        ctx.fillRect(-4, -33, 7, 9);
+        ctx.fillRect(5, -30, 8, 8);
+      }
+
+      if (hairstyle === "Short") {
+        ctx.fillRect(-10, -23, 4, 5);
+        ctx.fillRect(6, -23, 4, 5);
+      }
+    }
+
+    // Eyes and facing direction
+    ctx.fillStyle = eyes;
+
+    if (p.direction === "up") {
+      ctx.fillRect(-5, -18, 4, 2);
+      ctx.fillRect(2, -18, 4, 2);
+    } else if (p.direction === "left") {
+      ctx.fillRect(-7, -17, 3, 3);
+    } else if (p.direction === "right") {
+      ctx.fillRect(4, -17, 3, 3);
+    } else {
+      ctx.fillRect(-6, -17, 4, 3);
+      ctx.fillRect(2, -17, 4, 3);
+    }
+
+    // Nose
+    if (p.direction === "down") {
+      ctx.fillStyle = "#00000030";
+      ctx.fillRect(-1, -12, 2, 2);
+    }
+
+    // Hood accessory
+    if (accessory === "Hood") {
+      ctx.strokeStyle = "#29232f";
+      ctx.lineWidth = 5;
+      ctx.strokeRect(-12, -29, 24, 23);
+    }
+
+    // Crown accessory
+    if (accessory === "Crown") {
+      ctx.fillStyle = "#e5bd52";
+      ctx.fillRect(-10, -34, 20, 5);
+      ctx.fillRect(-9, -39, 5, 7);
+      ctx.fillRect(-2, -41, 5, 9);
+      ctx.fillRect(5, -39, 5, 7);
+      ctx.fillStyle = "#a83d45";
+      ctx.fillRect(-1, -36, 3, 2);
+    }
+
+    // Headband accessory
+    if (accessory === "Headband") {
+      ctx.fillStyle = "#a52e35";
+      ctx.fillRect(-10, -22, 20, 4);
+    }
+
+    // Glasses accessory
+    if (accessory === "Glasses") {
+      ctx.strokeStyle = "#d6b77b";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-8, -19, 7, 6);
+      ctx.strokeRect(1, -19, 7, 6);
+      ctx.beginPath();
+      ctx.moveTo(-1, -16);
+      ctx.lineTo(1, -16);
+      ctx.stroke();
+    }
 
     ctx.restore();
   },
@@ -377,7 +401,7 @@ export const Game = {
 
     this.drawPlayer(width / 2, height / 2);
 
-    // Atmospheric darkness around screen edges
+    // Atmospheric darkness
     const gradient = ctx.createRadialGradient(
       width / 2, height / 2, 100,
       width / 2, height / 2, Math.max(width, height) * 0.75
@@ -420,6 +444,14 @@ export const Game = {
 
     const controls = document.getElementById("pd-touch-controls");
     if (controls) controls.remove();
+
+    this.input = {
+      up: false,
+      down: false,
+      left: false,
+      right: false
+    };
+
+    this.keys = {};
   }
 };
- 
