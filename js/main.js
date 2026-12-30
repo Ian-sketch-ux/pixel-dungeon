@@ -1,5 +1,5 @@
 
-import { Game } from "./game.js";
+import { Game } from "./game.js?v=3";
 import { CharacterSystem } from "./character.js";
 
 const ART = "assets/characters/DD88E652-CDC0-4575-B37A-6B2A0B874D9C.png";
@@ -38,12 +38,7 @@ button,input,select{font:inherit}
 .pd-game canvas{display:block;width:100%;height:100%;touch-action:none}
 .pd-game-hud{position:absolute;top:12px;left:12px;background:#111923dd;padding:12px;border:1px solid #786044;border-radius:8px;font-family:Arial;pointer-events:none}
 .pd-back{position:absolute;top:12px;right:12px;padding:10px 16px;background:#332b25;color:white;border:1px solid #a78a5b;border-radius:6px}
-.pd-touch-controls{position:absolute;bottom:22px;left:18px;display:grid;grid-template-columns:48px 48px 48px;grid-template-rows:48px 48px 48px;gap:4px}
-.pd-touch-controls button{background:#222b2dcc;border:1px solid #a78a5b;color:white;border-radius:9px;font-size:20px;touch-action:none;padding:0}
-.pd-touch-controls .up{grid-column:2;grid-row:1}
-.pd-touch-controls .left{grid-column:1;grid-row:2}
-.pd-touch-controls .down{grid-column:2;grid-row:2}
-.pd-touch-controls .right{grid-column:3;grid-row:2}
+.pd-touch-controls{display:none}
 @media(max-width:650px){
  .pd-character-layout{grid-template-columns:1fr}
  .pd-screen{padding:8px}
@@ -334,13 +329,6 @@ function startGame() {
       </div>
 
       <button class="pd-back" id="exitGame">MENU</button>
-
-      <div class="pd-touch-controls">
-        <button class="up" data-direction="up">▲</button>
-        <button class="left" data-direction="left">◀</button>
-        <button class="down" data-direction="down">▼</button>
-        <button class="right" data-direction="right">▶</button>
-      </div>
     </main>`;
 
   const canvas = document.getElementById("dungeonCanvas");
@@ -353,24 +341,9 @@ function startGame() {
 
   Game.player.health = CharacterSystem.getRace().stats.health;
   Game.player.maxHealth = Game.player.health;
-  Game.player.speed = CharacterSystem.getRace().stats.speed;
 
-  document.querySelectorAll(".pd-touch-controls [data-direction]").forEach(button => {
-    const direction = button.dataset.direction;
-
-    button.addEventListener("pointerdown", event => {
-      event.preventDefault();
-      Game.input[direction] = true;
-    });
-
-    const release = () => {
-      Game.input[direction] = false;
-    };
-
-    button.addEventListener("pointerup", release);
-    button.addEventListener("pointerleave", release);
-    button.addEventListener("pointercancel", release);
-  });
+  // Override race speed so all characters move at the same faster speed.
+  Game.player.speed = 500;
 
   Game.start();
 
