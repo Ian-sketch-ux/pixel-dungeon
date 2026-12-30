@@ -1,7 +1,7 @@
 
 /* =========================================
-   PIXEL DUNGEON - FIXED SCREEN ENGINE V3
-   Fast movement / stationary camera
+   PIXEL DUNGEON - FIXED SCREEN ENGINE V4
+   Balanced movement / stationary camera
    Mobile joystick + desktop keyboard
    ========================================= */
 
@@ -349,8 +349,8 @@ export const Game = {
       dy /= length;
     }
 
-    // Increased movement speed: 2.5 times normal.
-    const movementSpeed = this.player.speed * 2.5;
+    // Balanced movement speed: 1.3 times normal.
+    const movementSpeed = this.player.speed * 1.3;
 
     this.player.x += dx * movementSpeed * delta;
     this.player.y += dy * movementSpeed * delta;
