@@ -1,0 +1,201 @@
+
+:root {
+  --bg: #090b0e;
+  --panel: #17191c;
+  --panel-light: #22262a;
+  --gold: #c6a76a;
+  --gold-light: #e8d09a;
+  --text: #e9e4d8;
+  --muted: #96948c;
+  --border: #51483a;
+  --green: #53644c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Georgia, serif;
+}
+
+body {
+  overflow: hidden;
+}
+
+button, input, select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  color: var(--text);
+}
+
+.pd-screen {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.pd-menu-background {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #080a0ce8, #080a0c55 65%, #080a0c99),
+    linear-gradient(0deg, #080a0cf0, transparent 65%),
+    url("../assets/backgrounds/main-cave.jpg")
+    center / cover no-repeat;
+  transform: scale(1.025);
+}
+
+.pd-menu-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100%;
+  padding: clamp(25px, 7vw, 100px);
+}
+
+.pd-logo {
+  font-size: clamp(38px, 7vw, 76px);
+  letter-spacing: 5px;
+  color: var(--gold-light);
+  text-shadow: 0 4px 20px #000;
+  margin-bottom: 8px;
+}
+
+.pd-subtitle {
+  color: #c0b6a1;
+  letter-spacing: 4px;
+  font-size: 12px;
+  margin-bottom: 35px;
+}
+
+.pd-menu-buttons {
+  display: flex;
+  flex-direction: column;
+  width: min(280px, 80vw);
+  gap: 10px;
+}
+
+.pd-menu-button {
+  text-align: left;
+  padding: 16px 20px;
+  background: linear-gradient(100deg, #252722, #151719);
+  border: 1px solid #65583e;
+  border-left: 3px solid var(--gold);
+  transition: .2s;
+  letter-spacing: 2px;
+}
+
+.pd-menu-button:hover {
+  background: #41402e;
+  border-color: var(--gold-light);
+  padding-left: 27px;
+}
+
+.pd-panel {
+  position: relative;
+  width: min(900px, 95vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  background: linear-gradient(145deg, #22252a, #111417);
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 80px #000b;
+  padding: 25px;
+}
+
+.pd-heading {
+  color: var(--gold-light);
+  letter-spacing: 3px;
+  text-align: center;
+}
+
+.pd-character-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.pd-character-preview {
+  min-height: 300px;
+  background: radial-gradient(ellipse, #343b37, #101416);
+  border: 1px solid #61543e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pd-character-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pd-race-selector {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px;
+  background: #292b2c;
+  border: 1px solid var(--border);
+}
+
+.pd-race-selector button {
+  background: #35352f;
+  border: 1px solid #766344;
+  padding: 10px 15px;
+}
+
+.pd-customization-section {
+  background: #1b2020;
+  border: 1px solid #3c403a;
+  padding: 13px;
+}
+
+.pd-color-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.pd-color-row input[type="color"] {
+  width: 50px;
+  height: 38px;
+  background: transparent;
+  border: none;
+}
+
+.pd-action-button {
+  padding: 13px;
+  background: linear-gradient(#76613c, #423722);
+  border: 1px solid var(--gold);
+  color: #fff1cc;
+}
+
+@media (max-width: 650px) {
+  .pd-character-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .pd-character-preview {
+    min-height: 210px;
+  }
+
+  .pd-menu-content {
+    justify-content: flex-end;
+    padding-bottom: 70px;
+  }
+}
