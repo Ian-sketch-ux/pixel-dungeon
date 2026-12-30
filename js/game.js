@@ -422,3 +422,4 @@ export const Game = {
     if (controls) controls.remove();
   }
 };
+ 
