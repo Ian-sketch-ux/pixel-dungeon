@@ -1,7 +1,7 @@
 
 /* =========================================
-   PIXEL DUNGEON - FIXED SCREEN GAME ENGINE
-   Screen-sized dungeon / stationary camera
+   PIXEL DUNGEON - FIXED SCREEN ENGINE V2
+   Faster movement / stationary camera
    Mobile joystick + desktop keyboard
    ========================================= */
 
@@ -19,6 +19,7 @@ export const Game = {
   resizeHandler: null,
   keyDownHandler: null,
   keyUpHandler: null,
+  blurHandler: null,
 
   settings: {
     tileSize: 48,
@@ -32,7 +33,7 @@ export const Game = {
     x: 0,
     y: 0,
     radius: 13,
-    speed: 190,
+    speed: 320,
     health: 100,
     maxHealth: 100,
     direction: "down",
@@ -74,10 +75,9 @@ export const Game = {
     this.settings.width = width;
     this.settings.height = height;
 
-    // Fit a complete grid to the screen.
-    const target = 48;
-    this.settings.cols = Math.max(6, Math.ceil(width / target));
-    this.settings.rows = Math.max(7, Math.ceil(height / target));
+    this.settings.cols = Math.max(6, Math.ceil(width / 48));
+    this.settings.rows = Math.max(7, Math.ceil(height / 48));
+
     this.settings.tileSize = Math.min(
       width / this.settings.cols,
       height / this.settings.rows
@@ -86,7 +86,6 @@ export const Game = {
     this.settings.tileW = width / this.settings.cols;
     this.settings.tileH = height / this.settings.rows;
 
-    // Keep the player in the center after a resize.
     this.player.x = width / 2;
     this.player.y = height / 2;
   },
@@ -106,6 +105,9 @@ export const Game = {
     this.map = [];
     this.props = [];
 
+    const cx = Math.floor(cols / 2);
+    const cy = Math.floor(rows / 2);
+
     for (let y = 0; y < rows; y++) {
       const line = [];
 
@@ -114,8 +116,8 @@ export const Game = {
           x === 0 || y === 0 ||
           x === cols - 1 || y === rows - 1;
 
-        let type = "floor";
         const r = this.random(x, y, 1);
+        let type = "floor";
 
         if (edge) {
           type = "wall";
@@ -129,20 +131,14 @@ export const Game = {
           type = "crystal";
         }
 
-        // Keep a clear starting area around the player.
-        const centerX = Math.floor(cols / 2);
-        const centerY = Math.floor(rows / 2);
-
         if (
-          Math.abs(x - centerX) < 2 &&
-          Math.abs(y - centerY) < 2
+          Math.abs(x - cx) < 2 &&
+          Math.abs(y - cy) < 2
         ) {
           type = "floor";
         }
 
         line.push(type);
-
-        if (!edge && type !== "floor") continue;
 
         if (edge) continue;
 
@@ -150,26 +146,22 @@ export const Game = {
 
         if (chance > 0.965) {
           this.props.push({
-            x, y,
-            type: "crystal",
+            x, y, type: "crystal",
             size: 0.7 + this.random(x, y, 9) * 0.5
           });
         } else if (chance > 0.94) {
           this.props.push({
-            x, y,
-            type: "rock",
+            x, y, type: "rock",
             size: 0.7 + this.random(x, y, 10) * 0.5
           });
         } else if (chance > 0.925) {
           this.props.push({
-            x, y,
-            type: "mushroom",
+            x, y, type: "mushroom",
             size: 0.7 + this.random(x, y, 11) * 0.4
           });
         } else if (chance > 0.91) {
           this.props.push({
-            x, y,
-            type: "lantern",
+            x, y, type: "lantern",
             size: 1
           });
         }
@@ -178,22 +170,14 @@ export const Game = {
       this.map.push(line);
     }
 
-    // Add a small decorated starting clearing.
-    const cx = Math.floor(cols / 2);
-    const cy = Math.floor(rows / 2);
-
     this.props.push({
-      x: cx + 2,
-      y: cy,
-      type: "lantern",
-      size: 1.1
+      x: cx + 2, y: cy,
+      type: "lantern", size: 1.1
     });
 
     this.props.push({
-      x: cx - 2,
-      y: cy,
-      type: "crystal",
-      size: 1.15
+      x: cx - 2, y: cy,
+      type: "crystal", size: 1.15
     });
   },
 
@@ -207,9 +191,11 @@ export const Game = {
       const key = e.key.toLowerCase();
 
       if (
-        ["arrowup", "arrowdown", "arrowleft", "arrowright", " "]
-        .includes(key)
-      ) e.preventDefault();
+        ["arrowup", "arrowdown", "arrowleft",
+         "arrowright", " "].includes(key)
+      ) {
+        e.preventDefault();
+      }
 
       this.keys[key] = true;
     };
@@ -218,24 +204,26 @@ export const Game = {
       this.keys[e.key.toLowerCase()] = false;
     };
 
-    window.addEventListener("keydown", this.keyDownHandler);
-    window.addEventListener("keyup", this.keyUpHandler);
-
-    window.addEventListener("blur", () => {
+    this.blurHandler = () => {
       this.keys = {};
       this.joystick.x = 0;
       this.joystick.y = 0;
-    });
+    };
+
+    window.addEventListener("keydown", this.keyDownHandler);
+    window.addEventListener("keyup", this.keyUpHandler);
+    window.addEventListener("blur", this.blurHandler);
   },
 
   createJoystick() {
     document.querySelectorAll(
-      ".pd-touch-controls, #pd-touch-controls"
+      ".pd-touch-controls, #pd-touch-controls, #pd-fixed-controls"
     ).forEach(el => el.remove());
+
+    document.getElementById("pd-fixed-controls-style")?.remove();
 
     const style = document.createElement("style");
     style.id = "pd-fixed-controls-style";
-    document.getElementById(style.id)?.remove();
 
     style.textContent = `
       #pd-fixed-controls {
@@ -253,9 +241,10 @@ export const Game = {
         position: absolute;
         inset: 8px;
         border-radius: 50%;
-        background: rgba(12, 18, 20, .72);
-        border: 2px solid rgba(160, 190, 170, .35);
-        box-shadow: 0 5px 22px #0009, inset 0 0 20px #0008;
+        background: rgba(12,18,20,.72);
+        border: 2px solid rgba(160,190,170,.35);
+        box-shadow: 0 5px 22px #0009,
+                    inset 0 0 20px #0008;
       }
 
       #pd-fixed-controls .stick {
@@ -265,14 +254,14 @@ export const Game = {
         left: 46px;
         top: 46px;
         border-radius: 50%;
-        background: linear-gradient(145deg, #718779, #354b40);
+        background: linear-gradient(145deg,#718779,#354b40);
         border: 2px solid #a0b7a5;
         box-shadow: 0 4px 12px #0009;
         pointer-events: none;
       }
 
-      @media (min-width: 850px) {
-        #pd-fixed-controls { opacity: .65; }
+      @media (min-width:850px) {
+        #pd-fixed-controls { opacity:.65; }
       }
     `;
 
@@ -312,8 +301,7 @@ export const Game = {
       this.joystick.x = dx / max;
       this.joystick.y = dy / max;
 
-      stick.style.transform =
-        `translate(${dx}px, ${dy}px)`;
+      stick.style.transform = `translate(${dx}px,${dy}px)`;
     };
 
     const end = (e) => {
@@ -323,7 +311,7 @@ export const Game = {
       pointerId = null;
       this.joystick.x = 0;
       this.joystick.y = 0;
-      stick.style.transform = "translate(0, 0)";
+      stick.style.transform = "translate(0,0)";
     };
 
     control.addEventListener("pointerdown", (e) => {
@@ -359,14 +347,11 @@ export const Game = {
       dy /= length;
     }
 
-    const distance = this.player.speed * delta;
-
-    this.player.x += dx * distance;
-    this.player.y += dy * distance;
+    this.player.x += dx * this.player.speed * delta;
+    this.player.y += dy * this.player.speed * delta;
 
     const margin = this.player.radius + 18;
 
-    // The character cannot leave the fixed dungeon.
     this.player.x = Math.max(
       margin,
       Math.min(this.settings.width - margin, this.player.x)
@@ -378,12 +363,12 @@ export const Game = {
     );
 
     if (Math.abs(dx) > Math.abs(dy)) {
-      if (dx !== 0) this.player.direction = dx > 0 ? "right" : "left";
+      if (dx !== 0) {
+        this.player.direction = dx > 0 ? "right" : "left";
+      }
     } else if (dy !== 0) {
       this.player.direction = dy > 0 ? "down" : "up";
     }
-
-    if (length > 0.08) this.animation += delta * 9;
   },
 
   drawFloor(x, y, w, h, gx, gy) {
@@ -393,7 +378,6 @@ export const Game = {
     ctx.fillStyle = variation > 0.5 ? "#343b36" : "#303832";
     ctx.fillRect(x, y, w + 1, h + 1);
 
-    // Uneven stone patches.
     for (let i = 0; i < 4; i++) {
       const px = x + this.random(gx, gy, 21 + i) * w;
       const py = y + this.random(gx, gy, 31 + i) * h;
@@ -403,7 +387,6 @@ export const Game = {
       ctx.fillRect(px, py, size, size * 0.55);
     }
 
-    // Fine stone cracks.
     if (variation > 0.73) {
       ctx.strokeStyle = "#202924";
       ctx.lineWidth = 1;
@@ -439,7 +422,6 @@ export const Game = {
     ctx.fillStyle = "#303a33";
     ctx.fillRect(x + 4, y + 10, w - 8, h - 17);
 
-    // Rock faces.
     for (let i = 0; i < 4; i++) {
       const px = x + this.random(gx, gy, 50 + i) * w;
       const py = y + this.random(gx, gy, 60 + i) * h;
@@ -557,15 +539,8 @@ export const Game = {
     const hair = a.hair || "#563522";
     const clothing = a.clothing || "#465d48";
 
-    const moving =
-      this.keys["w"] || this.keys["a"] ||
-      this.keys["s"] || this.keys["d"] ||
-      this.joystick.x || this.joystick.y;
-
-    const bob = moving ? Math.sin(this.animation) * 2 : 0;
-
     ctx.save();
-    ctx.translate(p.x, p.y + bob);
+    ctx.translate(p.x, p.y);
 
     // Ground shadow.
     ctx.fillStyle = "#080d0b";
@@ -582,7 +557,7 @@ export const Game = {
     ctx.fillStyle = "#44372b";
     ctx.fillRect(-12, -5, 24, 15);
 
-    // Body / tunic.
+    // Body.
     ctx.fillStyle = "#1c2923";
     ctx.fillRect(-10, -7, 20, 19);
 
@@ -614,16 +589,15 @@ export const Game = {
       ctx.fillRect(4, -15, 2, 2);
     }
 
-    // Hood / shoulder details.
+    // Shoulder details.
     ctx.fillStyle = "#87917a";
     ctx.fillRect(-10, -7, 3, 9);
     ctx.fillRect(7, -7, 3, 9);
 
-    // Small belt buckle.
+    // Belt buckle.
     ctx.fillStyle = "#d5b66e";
     ctx.fillRect(-2, 2, 4, 4);
 
-    // Accessory.
     if (a.accessory && a.accessory !== "None") {
       ctx.fillStyle = "#c9b16d";
       ctx.fillRect(-9, -23, 18, 3);
@@ -634,14 +608,16 @@ export const Game = {
 
   render() {
     const ctx = this.ctx;
-    const { width, height, cols, rows, tileW, tileH } = this.settings;
+    const {
+      width, height, rows, cols, tileW, tileH
+    } = this.settings;
 
-    // Fixed camera: draw directly in screen coordinates.
     ctx.clearRect(0, 0, width, height);
 
     const bg = ctx.createLinearGradient(0, 0, width, height);
     bg.addColorStop(0, "#1b2520");
     bg.addColorStop(1, "#101713");
+
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, width, height);
 
@@ -681,13 +657,16 @@ export const Game = {
           }
 
           if (type === "crystal") {
-            this.drawCrystal(px + tileW / 2, py + tileH / 2, .65);
+            this.drawCrystal(
+              px + tileW / 2,
+              py + tileH / 2,
+              .65
+            );
           }
         }
       }
     }
 
-    // Draw props in vertical order.
     const sorted = [...this.props].sort((a, b) => a.y - b.y);
 
     for (const prop of sorted) {
@@ -707,10 +686,13 @@ export const Game = {
 
     this.drawPlayer();
 
-    // Soft cave atmosphere around the edges.
     const vignette = ctx.createRadialGradient(
-      width / 2, height / 2, Math.min(width, height) * .2,
-      width / 2, height / 2, Math.max(width, height) * .72
+      width / 2,
+      height / 2,
+      Math.min(width, height) * .2,
+      width / 2,
+      height / 2,
+      Math.max(width, height) * .72
     );
 
     vignette.addColorStop(0, "rgba(0,0,0,0)");
@@ -723,13 +705,19 @@ export const Game = {
   frame(time) {
     if (!this.running) return;
 
-    const delta = Math.min((time - this.lastFrame) / 1000 || 0, 0.04);
+    const delta = Math.min(
+      (time - this.lastFrame) / 1000 || 0,
+      0.04
+    );
+
     this.lastFrame = time;
 
     this.update(delta);
     this.render();
 
-    this.frameId = requestAnimationFrame(t => this.frame(t));
+    this.frameId = requestAnimationFrame(
+      t => this.frame(t)
+    );
   },
 
   start() {
@@ -737,7 +725,10 @@ export const Game = {
 
     this.running = true;
     this.lastFrame = performance.now();
-    this.frameId = requestAnimationFrame(t => this.frame(t));
+
+    this.frameId = requestAnimationFrame(
+      t => this.frame(t)
+    );
   },
 
   stop() {
@@ -755,4 +746,3 @@ export const Game = {
     document.getElementById("pd-fixed-controls")?.remove();
   }
 };
- 
