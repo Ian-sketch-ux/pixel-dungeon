@@ -1,7 +1,8 @@
 
 /* =========================================
-   PIXEL DUNGEON - FIXED SCREEN ENGINE V7
-   Slow movement / stationary camera
+   PIXEL DUNGEON - ENVIRONMENT ENGINE V8
+   Sprite atlas graphics
+   Fixed screen / slow movement
    Mobile joystick + desktop keyboard
    ========================================= */
 
@@ -10,23 +11,29 @@ export const Game = {
   ctx: null,
   running: false,
   lastFrame: 0,
-  animation: 0,
   frameId: null,
+
   keys: {},
   joystick: { x: 0, y: 0 },
+
   map: [],
   props: [],
+
+  atlas: null,
+  atlasReady: false,
+
   resizeHandler: null,
   keyDownHandler: null,
   keyUpHandler: null,
   blurHandler: null,
 
   settings: {
-    tileSize: 48,
     cols: 0,
     rows: 0,
     width: 0,
-    height: 0
+    height: 0,
+    tileW: 0,
+    tileH: 0
   },
 
   player: {
@@ -40,10 +47,44 @@ export const Game = {
     appearance: null
   },
 
+  // Coordinates refer to the 1536 x 1024 artwork atlas.
+  sprites: {
+    floors: [
+      [5, 5, 125, 130],
+      [145, 5, 115, 130],
+      [275, 5, 115, 130],
+      [400, 5, 115, 130],
+      [525, 5, 115, 130],
+      [5, 145, 125, 120],
+      [145, 145, 115, 120],
+      [275, 145, 115, 120]
+    ],
+
+    walls: [
+      [650, 5, 135, 135],
+      [790, 5, 130, 135],
+      [925, 5, 125, 135],
+      [1055, 5, 125, 135],
+      [1185, 5, 125, 135],
+      [1310, 5, 220, 135]
+    ],
+
+    crystalBlue: [5, 525, 145, 155],
+    crystalPurple: [260, 525, 125, 145],
+    rocks: [650, 385, 260, 175],
+    mushrooms: [520, 535, 130, 135],
+    foliage: [680, 565, 190, 120],
+    lantern: [875, 575, 100, 155],
+    torch: [1120, 575, 100, 155],
+    chest: [1010, 850, 130, 145],
+    portal: [1350, 790, 175, 225]
+  },
+
   initialize(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
 
+    this.loadAtlas();
     this.resize();
     this.generateWorld();
     this.setupControls();
@@ -59,6 +100,25 @@ export const Game = {
     }
   },
 
+  loadAtlas() {
+    this.atlas = new Image();
+
+    this.atlas.onload = () => {
+      this.atlasReady = true;
+      console.log("Pixel Dungeon environment atlas loaded.");
+    };
+
+    this.atlas.onerror = () => {
+      this.atlasReady = false;
+      console.error("Could not load environment atlas.");
+    };
+
+    this.atlas.src = new URL(
+      "../assets/environment/tiles/D2356913-1CB5-490B-9624-B62ABD4750D3.png",
+      import.meta.url
+    ).href;
+  },
+
   resize() {
     if (!this.canvas || !this.ctx) return;
 
@@ -68,6 +128,7 @@ export const Game = {
 
     this.canvas.width = Math.floor(width * dpr);
     this.canvas.height = Math.floor(height * dpr);
+
     this.canvas.style.width = width + "px";
     this.canvas.style.height = height + "px";
 
@@ -76,13 +137,8 @@ export const Game = {
     this.settings.width = width;
     this.settings.height = height;
 
-    this.settings.cols = Math.max(6, Math.ceil(width / 48));
-    this.settings.rows = Math.max(7, Math.ceil(height / 48));
-
-    this.settings.tileSize = Math.min(
-      width / this.settings.cols,
-      height / this.settings.rows
-    );
+    this.settings.cols = Math.max(6, Math.ceil(width / 64));
+    this.settings.rows = Math.max(7, Math.ceil(height / 64));
 
     this.settings.tileW = width / this.settings.cols;
     this.settings.tileH = height / this.settings.rows;
@@ -118,20 +174,22 @@ export const Game = {
           x === cols - 1 || y === rows - 1;
 
         const r = this.random(x, y, 1);
+
         let type = "floor";
 
         if (edge) {
           type = "wall";
         } else if (r > 0.94) {
           type = "moss";
-        } else if (r > 0.87) {
+        } else if (r > 0.88) {
           type = "rubble";
-        } else if (r > 0.82) {
+        } else if (r > 0.83) {
           type = "dark";
         } else if (r > 0.79) {
           type = "crystal";
         }
 
+        // Keep the spawn area clear.
         if (
           Math.abs(x - cx) < 2 &&
           Math.abs(y - cy) < 2
@@ -145,25 +203,30 @@ export const Game = {
 
         const chance = this.random(x, y, 8);
 
-        if (chance > 0.965) {
+        if (chance > 0.978) {
           this.props.push({
             x, y, type: "crystal",
-            size: 0.7 + this.random(x, y, 9) * 0.5
+            size: 0.8 + this.random(x, y, 9) * 0.3
           });
-        } else if (chance > 0.94) {
+        } else if (chance > 0.958) {
           this.props.push({
             x, y, type: "rock",
-            size: 0.7 + this.random(x, y, 10) * 0.5
+            size: 0.7 + this.random(x, y, 10) * 0.4
           });
-        } else if (chance > 0.925) {
+        } else if (chance > 0.94) {
           this.props.push({
             x, y, type: "mushroom",
             size: 0.7 + this.random(x, y, 11) * 0.4
           });
+        } else if (chance > 0.923) {
+          this.props.push({
+            x, y, type: "foliage",
+            size: 0.8
+          });
         } else if (chance > 0.91) {
           this.props.push({
             x, y, type: "lantern",
-            size: 1
+            size: 0.8
           });
         }
       }
@@ -172,13 +235,17 @@ export const Game = {
     }
 
     this.props.push({
-      x: cx + 2, y: cy,
-      type: "lantern", size: 1.1
+      x: cx + 2,
+      y: cy - 2,
+      type: "lantern",
+      size: 0.85
     });
 
     this.props.push({
-      x: cx - 2, y: cy,
-      type: "crystal", size: 1.15
+      x: cx - 2,
+      y: cy + 2,
+      type: "crystal",
+      size: 0.9
     });
   },
 
@@ -286,11 +353,9 @@ export const Game = {
       if (!active || e.pointerId !== pointerId) return;
 
       const rect = control.getBoundingClientRect();
-      const centerX = rect.width / 2;
-      const centerY = rect.height / 2;
 
-      let dx = e.clientX - rect.left - centerX;
-      let dy = e.clientY - rect.top - centerY;
+      let dx = e.clientX - rect.left - rect.width / 2;
+      let dy = e.clientY - rect.top - rect.height / 2;
 
       const max = 42;
       const length = Math.hypot(dx, dy);
@@ -331,6 +396,7 @@ export const Game = {
 
   update(delta) {
     const k = this.keys;
+
     let dx = 0;
     let dy = 0;
 
@@ -349,7 +415,7 @@ export const Game = {
       dy /= length;
     }
 
-    // Much slower movement: 20% of base speed.
+    // Keep the existing slow movement.
     const movementSpeed = this.player.speed * 0.2;
 
     this.player.x += dx * movementSpeed * delta;
@@ -376,163 +442,117 @@ export const Game = {
     }
   },
 
+  drawSprite(rect, x, y, w, h) {
+    if (!this.atlasReady || !rect) return false;
+
+    const [sx, sy, sw, sh] = rect;
+
+    this.ctx.drawImage(
+      this.atlas,
+      sx, sy, sw, sh,
+      x, y, w, h
+    );
+
+    return true;
+  },
+
   drawFloor(x, y, w, h, gx, gy) {
-    const ctx = this.ctx;
-    const variation = this.random(gx, gy, 20);
+    const index = Math.floor(
+      this.random(gx, gy, 20) * this.sprites.floors.length
+    );
 
-    ctx.fillStyle = variation > 0.5 ? "#343b36" : "#303832";
-    ctx.fillRect(x, y, w + 1, h + 1);
+    if (
+      this.drawSprite(
+        this.sprites.floors[index],
+        x, y, w + 1, h + 1
+      )
+    ) return;
 
-    for (let i = 0; i < 4; i++) {
-      const px = x + this.random(gx, gy, 21 + i) * w;
-      const py = y + this.random(gx, gy, 31 + i) * h;
-      const size = 2 + this.random(gx, gy, 41 + i) * 7;
-
-      ctx.fillStyle = i % 2 ? "#42483f" : "#272f2b";
-      ctx.fillRect(px, py, size, size * 0.55);
-    }
-
-    if (variation > 0.73) {
-      ctx.strokeStyle = "#202924";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x + w * 0.2, y + h * 0.3);
-      ctx.lineTo(x + w * 0.42, y + h * 0.48);
-      ctx.lineTo(x + w * 0.35, y + h * 0.75);
-      ctx.stroke();
-    }
-
-    if (variation > 0.84) {
-      ctx.fillStyle = "#53604a";
-      ctx.globalAlpha = 0.55;
-      ctx.beginPath();
-      ctx.arc(x + w * 0.7, y + h * 0.65, 5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
+    this.ctx.fillStyle = "#343b36";
+    this.ctx.fillRect(x, y, w + 1, h + 1);
   },
 
   drawWall(x, y, w, h, gx, gy) {
+    const index = Math.floor(
+      this.random(gx, gy, 25) * this.sprites.walls.length
+    );
+
+    if (
+      this.drawSprite(
+        this.sprites.walls[index],
+        x, y, w, h
+      )
+    ) return;
+
+    this.ctx.fillStyle = "#303a33";
+    this.ctx.fillRect(x, y, w, h);
+  },
+
+  drawFallbackProp(x, y, size, color) {
     const ctx = this.ctx;
-
-    ctx.fillStyle = "#171f1c";
-    ctx.fillRect(x, y, w, h);
-
-    ctx.fillStyle = "#4a5148";
-    ctx.fillRect(x + 2, y + 3, w - 4, h - 7);
-
-    ctx.fillStyle = "#687064";
-    ctx.fillRect(x + 3, y + 3, w - 6, 5);
-
-    ctx.fillStyle = "#303a33";
-    ctx.fillRect(x + 4, y + 10, w - 8, h - 17);
-
-    for (let i = 0; i < 4; i++) {
-      const px = x + this.random(gx, gy, 50 + i) * w;
-      const py = y + this.random(gx, gy, 60 + i) * h;
-
-      ctx.fillStyle = i % 2 ? "#222c27" : "#596054";
-      ctx.fillRect(px, py, 5, 4);
-    }
 
     ctx.fillStyle = "#101713";
-    ctx.fillRect(x, y + h - 4, w, 4);
+    ctx.beginPath();
+    ctx.ellipse(x, y + 5, 12 * size, 6 * size, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, 9 * size, 0, Math.PI * 2);
+    ctx.fill();
   },
 
-  drawCrystal(x, y, size) {
-    const ctx = this.ctx;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(size, size);
+  drawProp(prop, x, y, tileW, tileH) {
+    const size = prop.size;
 
-    ctx.shadowColor = "#56c9e8";
-    ctx.shadowBlur = 17;
+    let rect = null;
+    let drawW = tileW;
+    let drawH = tileH;
 
-    ctx.fillStyle = "#176d83";
-    ctx.beginPath();
-    ctx.moveTo(0, -18);
-    ctx.lineTo(9, -4);
-    ctx.lineTo(5, 12);
-    ctx.lineTo(-5, 12);
-    ctx.lineTo(-9, -4);
-    ctx.closePath();
-    ctx.fill();
+    if (prop.type === "crystal") {
+      rect = this.sprites.crystalBlue;
+      drawW = tileW * 1.15;
+      drawH = tileH * 1.15;
+    } else if (prop.type === "rock") {
+      rect = this.sprites.rocks;
+      drawW = tileW * 1.3;
+      drawH = tileH * 1.1;
+    } else if (prop.type === "mushroom") {
+      rect = this.sprites.mushrooms;
+      drawW = tileW * 1.15;
+      drawH = tileH * 1.15;
+    } else if (prop.type === "lantern") {
+      rect = this.sprites.lantern;
+      drawW = tileW * 0.9;
+      drawH = tileH * 1.25;
+    } else if (prop.type === "foliage") {
+      rect = this.sprites.foliage;
+      drawW = tileW * 1.2;
+      drawH = tileH;
+    }
 
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "#62d7e8";
-    ctx.beginPath();
-    ctx.moveTo(0, -18);
-    ctx.lineTo(2, 3);
-    ctx.lineTo(-5, 12);
-    ctx.lineTo(-9, -4);
-    ctx.closePath();
-    ctx.fill();
+    if (rect && this.atlasReady) {
+      this.drawSprite(
+        rect,
+        x - drawW * size / 2,
+        y - drawH * size / 2,
+        drawW * size,
+        drawH * size
+      );
+      return;
+    }
 
-    ctx.fillStyle = "#b0f4f4";
-    ctx.fillRect(-1, -13, 2, 12);
+    const colors = {
+      crystal: "#38bde8",
+      rock: "#62685c",
+      mushroom: "#a64d55",
+      lantern: "#e7a84d",
+      foliage: "#4c7540"
+    };
 
-    ctx.restore();
-  },
-
-  drawRock(x, y, size) {
-    const ctx = this.ctx;
-
-    ctx.fillStyle = "#151b18";
-    ctx.beginPath();
-    ctx.ellipse(x, y + 5, 13 * size, 7 * size, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#62685c";
-    ctx.beginPath();
-    ctx.moveTo(x - 12 * size, y + 3);
-    ctx.lineTo(x - 8 * size, y - 8 * size);
-    ctx.lineTo(x + 2 * size, y - 12 * size);
-    ctx.lineTo(x + 12 * size, y - 3 * size);
-    ctx.lineTo(x + 9 * size, y + 6 * size);
-    ctx.lineTo(x - 5 * size, y + 7 * size);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#858777";
-    ctx.fillRect(x - 5 * size, y - 7 * size, 7 * size, 3 * size);
-  },
-
-  drawMushroom(x, y, size) {
-    const ctx = this.ctx;
-
-    ctx.fillStyle = "#b9c3a0";
-    ctx.fillRect(x - 2 * size, y - 1 * size, 4 * size, 9 * size);
-
-    ctx.fillStyle = "#a64d55";
-    ctx.beginPath();
-    ctx.ellipse(x, y, 8 * size, 5 * size, 0, Math.PI, 0);
-    ctx.fill();
-
-    ctx.fillStyle = "#e5c9a0";
-    ctx.fillRect(x - 3 * size, y - 3 * size, 2 * size, 2 * size);
-    ctx.fillRect(x + 2 * size, y - 2 * size, 2 * size, 2 * size);
-  },
-
-  drawLantern(x, y, size) {
-    const ctx = this.ctx;
-
-    const glow = ctx.createRadialGradient(x, y, 2, x, y, 48 * size);
-    glow.addColorStop(0, "rgba(255,190,92,.22)");
-    glow.addColorStop(1, "rgba(255,150,50,0)");
-
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(x, y, 48 * size, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#191d18";
-    ctx.fillRect(x - 5 * size, y - 9 * size, 10 * size, 17 * size);
-
-    ctx.fillStyle = "#a56c35";
-    ctx.fillRect(x - 4 * size, y - 8 * size, 8 * size, 12 * size);
-
-    ctx.fillStyle = "#ffe0a0";
-    ctx.fillRect(x - 2 * size, y - 6 * size, 4 * size, 7 * size);
+    this.drawFallbackProp(
+      x, y, size, colors[prop.type] || "#596054"
+    );
   },
 
   drawPlayer() {
@@ -555,9 +575,6 @@ export const Game = {
     ctx.fillStyle = "#29231d";
     ctx.fillRect(-9, 5, 7, 8);
     ctx.fillRect(3, 5, 7, 8);
-
-    ctx.fillStyle = "#44372b";
-    ctx.fillRect(-12, -5, 24, 15);
 
     ctx.fillStyle = "#1c2923";
     ctx.fillRect(-10, -7, 20, 19);
@@ -587,18 +604,6 @@ export const Game = {
       ctx.fillRect(4, -15, 2, 2);
     }
 
-    ctx.fillStyle = "#87917a";
-    ctx.fillRect(-10, -7, 3, 9);
-    ctx.fillRect(7, -7, 3, 9);
-
-    ctx.fillStyle = "#d5b66e";
-    ctx.fillRect(-2, 2, 4, 4);
-
-    if (a.accessory && a.accessory !== "None") {
-      ctx.fillStyle = "#c9b16d";
-      ctx.fillRect(-9, -23, 18, 3);
-    }
-
     ctx.restore();
   },
 
@@ -610,11 +615,7 @@ export const Game = {
 
     ctx.clearRect(0, 0, width, height);
 
-    const bg = ctx.createLinearGradient(0, 0, width, height);
-    bg.addColorStop(0, "#1b2520");
-    bg.addColorStop(1, "#101713");
-
-    ctx.fillStyle = bg;
+    ctx.fillStyle = "#101713";
     ctx.fillRect(0, 0, width, height);
 
     for (let y = 0; y < rows; y++) {
@@ -628,67 +629,55 @@ export const Game = {
         } else {
           this.drawFloor(px, py, tileW, tileH, x, y);
 
-          if (type === "moss") {
-            ctx.fillStyle = "rgba(91,119,72,.22)";
-            ctx.beginPath();
-            ctx.ellipse(
-              px + tileW / 2,
-              py + tileH / 2,
-              tileW * .35,
-              tileH * .22,
-              .4, 0, Math.PI * 2
-            );
-            ctx.fill();
+          if (type === "dark") {
+            ctx.fillStyle = "rgba(5,9,14,.25)";
+            ctx.fillRect(px, py, tileW, tileH);
           }
 
-          if (type === "dark") {
-            ctx.fillStyle = "rgba(9,16,13,.28)";
+          if (type === "moss") {
+            ctx.fillStyle = "rgba(70,120,48,.18)";
             ctx.fillRect(px, py, tileW, tileH);
           }
 
           if (type === "rubble") {
-            ctx.fillStyle = "#73776a";
-            ctx.fillRect(px + 10, py + 13, 8, 5);
-            ctx.fillRect(px + 27, py + 27, 5, 4);
+            ctx.fillStyle = "rgba(10,12,18,.20)";
+            ctx.fillRect(px, py, tileW, tileH);
           }
 
           if (type === "crystal") {
-            this.drawCrystal(
+            this.drawProp(
+              { type: "crystal", size: 0.65 },
               px + tileW / 2,
               py + tileH / 2,
-              .65
+              tileW,
+              tileH
             );
           }
         }
       }
     }
 
-    const sorted = [...this.props].sort((a, b) => a.y - b.y);
+    const sorted = [...this.props].sort(
+      (a, b) => a.y - b.y
+    );
 
     for (const prop of sorted) {
-      const x = (prop.x + .5) * tileW;
-      const y = (prop.y + .5) * tileH;
+      const x = (prop.x + 0.5) * tileW;
+      const y = (prop.y + 0.5) * tileH;
 
-      if (prop.type === "crystal") {
-        this.drawCrystal(x, y, prop.size);
-      } else if (prop.type === "rock") {
-        this.drawRock(x, y, prop.size);
-      } else if (prop.type === "mushroom") {
-        this.drawMushroom(x, y, prop.size);
-      } else if (prop.type === "lantern") {
-        this.drawLantern(x, y, prop.size);
-      }
+      this.drawProp(prop, x, y, tileW, tileH);
     }
 
     this.drawPlayer();
 
+    // Dark cinematic edge lighting.
     const vignette = ctx.createRadialGradient(
       width / 2,
       height / 2,
-      Math.min(width, height) * .2,
+      Math.min(width, height) * 0.2,
       width / 2,
       height / 2,
-      Math.max(width, height) * .72
+      Math.max(width, height) * 0.72
     );
 
     vignette.addColorStop(0, "rgba(0,0,0,0)");
